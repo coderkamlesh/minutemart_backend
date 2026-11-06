@@ -46,8 +46,17 @@ public class IdentityBootstrapRunner implements ApplicationRunner {
         String phone = properties.getBootstrapAdminPhone();
         String password = properties.getBootstrapAdminPassword();
 
-        if (phone == null || phone.isBlank() || password == null || password.isBlank()) {
+        boolean phoneMissing = phone == null || phone.isBlank();
+        boolean passwordMissing = password == null || password.isBlank();
+        if (phoneMissing && passwordMissing) {
             return;
+        }
+        if (phoneMissing || passwordMissing) {
+            throw new IllegalStateException(
+                    "Bootstrap admin phone and password must be provided together or both left empty");
+        }
+        if (password.length() < 12) {
+            throw new IllegalStateException("Bootstrap admin password must be at least 12 characters");
         }
 
         PhoneNumber phoneNumber = PhoneNumber.of(phone);

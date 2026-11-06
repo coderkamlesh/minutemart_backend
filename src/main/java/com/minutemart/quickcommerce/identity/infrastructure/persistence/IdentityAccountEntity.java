@@ -15,6 +15,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.time.Instant;
 import java.util.LinkedHashSet;
@@ -47,6 +48,16 @@ class IdentityAccountEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
+
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
     @OneToMany(
             mappedBy = "identity",
             cascade = CascadeType.ALL,
@@ -71,6 +82,8 @@ class IdentityAccountEntity {
         passwordHash = account.passwordHash();
         createdAt = account.createdAt();
         updatedAt = account.updatedAt();
+        failedLoginAttempts = account.failedLoginAttempts();
+        lockedUntil = account.lockedUntil();
         Map<UUID, RoleAssignmentEntity> existing = roleAssignments.stream()
                 .collect(Collectors.toMap(RoleAssignmentEntity::assignmentId, role -> role));
         roleAssignments.removeIf(role -> account.roleAssignments().stream()
@@ -97,7 +110,9 @@ class IdentityAccountEntity {
                 passwordHash,
                 createdAt,
                 updatedAt,
-                roles
+                roles,
+                failedLoginAttempts,
+                lockedUntil
         );
     }
 }

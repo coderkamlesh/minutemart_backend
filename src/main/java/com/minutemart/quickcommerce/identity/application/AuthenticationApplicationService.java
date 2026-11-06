@@ -4,6 +4,7 @@ import com.minutemart.quickcommerce.identity.api.AuthenticatedIdentity;
 import com.minutemart.quickcommerce.identity.api.AuthenticationResult;
 import com.minutemart.quickcommerce.identity.api.ChangePasswordCommand;
 import com.minutemart.quickcommerce.identity.api.ClientApplication;
+import com.minutemart.quickcommerce.identity.api.IdentityApiException;
 import com.minutemart.quickcommerce.identity.api.IdentityAuthentication;
 import com.minutemart.quickcommerce.identity.api.IdentityRole;
 import com.minutemart.quickcommerce.identity.api.OtpChallengeIssued;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -39,6 +41,8 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
     private final TokenGenerator tokenGenerator;
     private final OtpCodeGenerator otpCodeGenerator;
     private final OtpFailureApplicationService otpFailures;
+    private final LoginFailureApplicationService loginFailures;
+    private final AfterCommitActions afterCommit;
     private final TokenDigester tokenDigester;
     private final PasswordEncoder passwordEncoder;
     private final IdentityClock clock;
@@ -53,6 +57,8 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
             TokenGenerator tokenGenerator,
             OtpCodeGenerator otpCodeGenerator,
             OtpFailureApplicationService otpFailures,
+            LoginFailureApplicationService loginFailures,
+            AfterCommitActions afterCommit,
             TokenDigester tokenDigester,
             PasswordEncoder passwordEncoder,
             IdentityClock clock,
@@ -66,6 +72,8 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
         this.tokenGenerator = tokenGenerator;
         this.otpCodeGenerator = otpCodeGenerator;
         this.otpFailures = otpFailures;
+        this.loginFailures = loginFailures;
+        this.afterCommit = afterCommit;
         this.tokenDigester = tokenDigester;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -102,7 +110,7 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
                 properties.getOtpMaxAttempts()
         );
         otpChallenges.save(challenge);
-        otpDelivery.send(phoneNumber, code, challenge.expiresAt());
+        afterCommit.execute(() -> otpDelivery.send(phoneNumber, code, challenge.expiresAt()));
 
         return new OtpChallengeIssued(
                 challenge.challengeId(),
@@ -141,19 +149,24 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
     @Transactional
     public AuthenticationResult loginWithPassword(PasswordLoginCommand command) {
         PhoneNumber phoneNumber = PhoneNumber.of(command.phoneNumber());
+        Instant now = clock.now();
         IdentityAccount account = identityAccounts.findByPhoneNumber(phoneNumber)
                 .orElseThrow(() -> new IdentityException(IdentityError.INVALID_CREDENTIALS));
         account.assertCanAuthenticate();
+        account.assertCanLogin(now);
         if (!account.hasPassword() || !passwordEncoder.matches(command.password(), account.passwordHash())) {
+            loginFailures.recordFailure(account.identityId());
             throw new IdentityException(IdentityError.INVALID_CREDENTIALS);
         }
+        account.resetFailedLogins(now);
+        identityAccounts.save(account);
 
         RoleAssignment role = selectRole(account, command.requestedRole(),
                 command.requestedScopeType(), command.requestedScopeId());
         if (command.clientApplication() == null || !command.clientApplication().supports(role.role())) {
             throw new IdentityException(IdentityError.INVALID_CLIENT_APPLICATION);
         }
-        return issueSession(account, role, command.clientApplication(), clock.now());
+        return issueSession(account, role, command.clientApplication(), now);
     }
 
     @Transactional
@@ -176,27 +189,34 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
     }
 
     @Transactional
-    public AuthenticatedIdentity authenticateAccessToken(String accessToken) {
+    public Optional<AuthenticatedIdentity> authenticateAccessToken(String accessToken) {
         Instant now = clock.now();
-        AuthSession session = sessions.findByAccessTokenHash(tokenDigester.digest(accessToken))
-                .orElseThrow(() -> new IdentityException(IdentityError.SESSION_INVALID));
-        session.authenticate(now);
+        Optional<AuthSession> found = sessions.findByAccessTokenHash(tokenDigester.digest(accessToken));
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
 
-        IdentityAccount account = identityAccounts.findById(session.identityId())
-                .orElseThrow(() -> new IdentityException(IdentityError.IDENTITY_NOT_FOUND));
-        account.assertCanAuthenticate();
-        account.activeRole(session.role(), session.scopeType(), session.scopeId())
-                .orElseThrow(() -> new IdentityException(IdentityError.ROLE_NOT_ACTIVE));
+        AuthSession session = found.get();
+        try {
+            session.authenticate(now);
+            IdentityAccount account = identityAccounts.findById(session.identityId())
+                    .orElseThrow(() -> new IdentityException(IdentityError.IDENTITY_NOT_FOUND));
+            account.assertCanAuthenticate();
+            account.activeRole(session.role(), session.scopeType(), session.scopeId())
+                    .orElseThrow(() -> new IdentityException(IdentityError.ROLE_NOT_ACTIVE));
+        } catch (IdentityException exception) {
+            return Optional.empty();
+        }
+
         sessions.save(session);
-
-        return new AuthenticatedIdentity(
+        return Optional.of(new AuthenticatedIdentity(
                 session.identityId(),
                 session.sessionId(),
                 session.role(),
                 session.scopeType(),
                 session.scopeId(),
                 session.clientApplication()
-        );
+        ));
     }
 
     @Transactional
@@ -243,6 +263,14 @@ public class AuthenticationApplicationService implements IdentityAuthentication 
     @Override
     @Transactional
     public void changePassword(ChangePasswordCommand command) {
+        try {
+            changePasswordInternal(command);
+        } catch (IdentityException exception) {
+            throw new IdentityApiException(exception.error().name());
+        }
+    }
+
+    private void changePasswordInternal(ChangePasswordCommand command) {
         Instant now = clock.now();
         IdentityAccount account = identityAccounts.findById(command.identityId())
                 .orElseThrow(() -> new IdentityException(IdentityError.IDENTITY_NOT_FOUND));

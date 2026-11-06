@@ -2,9 +2,12 @@ package com.minutemart.quickcommerce.identity.infrastructure.persistence;
 
 import com.minutemart.quickcommerce.identity.application.InvitationRepository;
 import com.minutemart.quickcommerce.identity.domain.Invitation;
+import com.minutemart.quickcommerce.identity.domain.InvitationStatus;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class JpaInvitationRepository implements InvitationRepository {
@@ -29,5 +32,11 @@ public class JpaInvitationRepository implements InvitationRepository {
                 })
                 .orElseGet(() -> InvitationEntity.fromDomain(invitation));
         return delegate.save(entity).toDomain();
+    }
+
+    @Override
+    public int markAccepted(UUID invitationId, Instant acceptedAt) {
+        return delegate.markAccepted(invitationId, acceptedAt,
+                InvitationStatus.ACCEPTED, InvitationStatus.CREATED);
     }
 }

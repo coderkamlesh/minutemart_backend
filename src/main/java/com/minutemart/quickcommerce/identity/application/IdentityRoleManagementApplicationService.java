@@ -35,6 +35,17 @@ public class IdentityRoleManagementApplicationService implements IdentityRoleMan
     @Override
     @Transactional
     public void activateRole(UUID identityId, IdentityRole role, ScopeType scopeType, String scopeId, UUID performedBy) {
+        IdentityApiFailures.translate(
+                () -> activateRoleInternal(identityId, role, scopeType, scopeId, performedBy));
+    }
+
+    private void activateRoleInternal(
+            UUID identityId,
+            IdentityRole role,
+            ScopeType scopeType,
+            String scopeId,
+            UUID performedBy
+    ) {
         assertAdmin(performedBy);
         IdentityAccount account = load(identityId);
         Instant now = clock.now();
@@ -47,6 +58,17 @@ public class IdentityRoleManagementApplicationService implements IdentityRoleMan
     @Override
     @Transactional
     public void suspendRole(UUID identityId, IdentityRole role, ScopeType scopeType, String scopeId, UUID performedBy) {
+        IdentityApiFailures.translate(
+                () -> suspendRoleInternal(identityId, role, scopeType, scopeId, performedBy));
+    }
+
+    private void suspendRoleInternal(
+            UUID identityId,
+            IdentityRole role,
+            ScopeType scopeType,
+            String scopeId,
+            UUID performedBy
+    ) {
         assertAdmin(performedBy);
         IdentityAccount account = load(identityId);
         Instant now = clock.now();

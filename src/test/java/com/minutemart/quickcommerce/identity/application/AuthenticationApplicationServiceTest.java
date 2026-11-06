@@ -3,6 +3,7 @@ package com.minutemart.quickcommerce.identity.application;
 import com.minutemart.quickcommerce.identity.api.AuthenticationResult;
 import com.minutemart.quickcommerce.identity.api.ChangePasswordCommand;
 import com.minutemart.quickcommerce.identity.api.ClientApplication;
+import com.minutemart.quickcommerce.identity.api.IdentityApiException;
 import com.minutemart.quickcommerce.identity.api.IdentityRole;
 import com.minutemart.quickcommerce.identity.api.OtpChallengeIssued;
 import com.minutemart.quickcommerce.identity.api.PasswordLoginCommand;
@@ -57,6 +58,8 @@ class AuthenticationApplicationServiceTest {
     @Mock
     private OtpFailureApplicationService otpFailures;
     @Mock
+    private LoginFailureApplicationService loginFailures;
+    @Mock
     private TokenDigester tokenDigester;
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -66,6 +69,7 @@ class AuthenticationApplicationServiceTest {
     private ApplicationEventPublisher events;
 
     private IdentityAuthProperties properties;
+    private AfterCommitActions afterCommit;
     private AuthenticationApplicationService service;
 
     private final Instant now = Instant.parse("2026-09-20T10:00:00Z");
@@ -79,6 +83,7 @@ class AuthenticationApplicationServiceTest {
         properties.setOtpMaxAttempts(5);
         properties.setAccessTokenValidity(Duration.ofMinutes(15));
         properties.setRefreshTokenValidity(Duration.ofDays(30));
+        afterCommit = new AfterCommitActions();
 
         lenient().when(clock.now()).thenReturn(now);
 
@@ -90,6 +95,8 @@ class AuthenticationApplicationServiceTest {
                 tokenGenerator,
                 otpCodeGenerator,
                 otpFailures,
+                loginFailures,
+                afterCommit,
                 tokenDigester,
                 passwordEncoder,
                 clock,
@@ -228,10 +235,10 @@ class AuthenticationApplicationServiceTest {
         when(identityAccounts.findById(identityId)).thenReturn(Optional.of(account));
         when(passwordEncoder.matches("OldPassword123!", "encoded-old-pass")).thenReturn(true);
 
-        IdentityException ex = assertThrows(IdentityException.class, () ->
+        IdentityApiException ex = assertThrows(IdentityApiException.class, () ->
                 service.changePassword(new ChangePasswordCommand(identityId, "OldPassword123!", "short"))
         );
-        assertEquals(IdentityError.INVALID_CREDENTIALS, ex.error());
+        assertEquals("INVALID_CREDENTIALS", ex.code());
     }
 
     @Test

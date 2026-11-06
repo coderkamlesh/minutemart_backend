@@ -15,10 +15,6 @@ spring:
     enabled: true
     baseline-on-migrate: true
     locations: classpath:db/migration
-  modulith:
-    events:
-      jdbc-schema-initialization:
-        enabled: true
 
 management:
   endpoints:
@@ -29,11 +25,10 @@ management:
     health:
       probes:
         enabled: true
-      show-details: always
+      show-details: when-authorized
 
 identity:
   auth:
-    delivery-mode: ${IDENTITY_DELIVERY_MODE:development}
     expose-development-secrets: ${IDENTITY_EXPOSE_DEVELOPMENT_SECRETS:false}
     otp-validity: 5m
     otp-resend-cooldown: 30s
@@ -41,6 +36,9 @@ identity:
     access-token-validity: 15m
     refresh-token-validity: 30d
     invitation-validity: 2d
-    bootstrap-admin-phone: ${IDENTITY_BOOTSTRAP_ADMIN_PHONE:+919999999999}
-    bootstrap-admin-password: ${IDENTITY_BOOTSTRAP_ADMIN_PASSWORD:Admin@MinuteMart2026}
-
+    login-max-attempts: ${IDENTITY_LOGIN_MAX_ATTEMPTS:5}
+    login-lock-duration: ${IDENTITY_LOGIN_LOCK_DURATION:15m}
+    rate-limit-enabled: ${IDENTITY_RATE_LIMIT_ENABLED:true}
+    rate-limit-per-minute: ${IDENTITY_RATE_LIMIT_PER_MINUTE:30}
+    bootstrap-admin-phone: ${IDENTITY_BOOTSTRAP_ADMIN_PHONE:}
+    bootstrap-admin-password: ${IDENTITY_BOOTSTRAP_ADMIN_PASSWORD:}

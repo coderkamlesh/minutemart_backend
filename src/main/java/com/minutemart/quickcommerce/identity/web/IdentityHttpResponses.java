@@ -9,6 +9,8 @@ import java.util.UUID;
 
 final class IdentityHttpResponses {
 
+    private static final String TRACE_ID_ATTRIBUTE = "identityTraceId";
+
     private IdentityHttpResponses() {
     }
 
@@ -28,7 +30,15 @@ final class IdentityHttpResponses {
     }
 
     static String traceId(HttpServletRequest request) {
+        Object existing = request.getAttribute(TRACE_ID_ATTRIBUTE);
+        if (existing instanceof String value) {
+            return value;
+        }
         String supplied = request.getHeader("X-Trace-Id");
-        return supplied == null || supplied.isBlank() ? UUID.randomUUID().toString() : supplied;
+        String traceId = supplied == null || supplied.isBlank()
+                ? UUID.randomUUID().toString()
+                : supplied;
+        request.setAttribute(TRACE_ID_ATTRIBUTE, traceId);
+        return traceId;
     }
 }

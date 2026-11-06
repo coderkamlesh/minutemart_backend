@@ -33,6 +33,7 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
     private final AuthSessionRepository sessions;
     private final AuthenticationApplicationService authentication;
     private final InvitationDeliveryPort invitationDelivery;
+    private final AfterCommitActions afterCommit;
     private final TokenGenerator tokenGenerator;
     private final TokenDigester tokenDigester;
     private final PasswordEncoder passwordEncoder;
@@ -46,6 +47,7 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
             AuthSessionRepository sessions,
             AuthenticationApplicationService authentication,
             InvitationDeliveryPort invitationDelivery,
+            AfterCommitActions afterCommit,
             TokenGenerator tokenGenerator,
             TokenDigester tokenDigester,
             PasswordEncoder passwordEncoder,
@@ -58,6 +60,7 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
         this.sessions = sessions;
         this.authentication = authentication;
         this.invitationDelivery = invitationDelivery;
+        this.afterCommit = afterCommit;
         this.tokenGenerator = tokenGenerator;
         this.tokenDigester = tokenDigester;
         this.passwordEncoder = passwordEncoder;
@@ -69,6 +72,10 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
     @Override
     @Transactional
     public InvitationIssued invite(InviteIdentityCommand command, UUID invitedBy) {
+        return IdentityApiFailures.translate(() -> inviteInternal(command, invitedBy));
+    }
+
+    private InvitationIssued inviteInternal(InviteIdentityCommand command, UUID invitedBy) {
         requireInvitableRole(command.role());
         IdentityAccount inviter = identityAccounts.findById(invitedBy)
                 .orElseThrow(() -> new IdentityException(IdentityError.IDENTITY_NOT_FOUND));
@@ -93,7 +100,7 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
                 expiresAt
         );
         invitations.save(invitation);
-        invitationDelivery.send(invitation, rawToken);
+        afterCommit.execute(() -> invitationDelivery.send(invitation, rawToken));
         return new InvitationIssued(
                 invitation.invitationId(),
                 phoneNumber.masked(),
@@ -108,6 +115,10 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
     @Override
     @Transactional
     public AuthenticationResult acceptInvitation(AcceptInvitationCommand command) {
+        return IdentityApiFailures.translate(() -> acceptInvitationInternal(command));
+    }
+
+    private AuthenticationResult acceptInvitationInternal(AcceptInvitationCommand command) {
         Instant now = clock.now();
         Invitation invitation = invitations.findByTokenHash(tokenDigester.digest(command.invitationToken()))
                 .orElseThrow(() -> new IdentityException(IdentityError.INVITATION_NOT_FOUND));
@@ -132,6 +143,10 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
                             : IdentityError.ROLE_NOT_ACTIVE);
                 });
 
+        if (invitations.markAccepted(invitation.invitationId(), now) != 1) {
+            throw new IdentityException(IdentityError.INVITATION_ALREADY_ACCEPTED);
+        }
+
         RoleAssignment assignment = account.assignRole(
                 UUID.randomUUID(),
                 invitation.role(),
@@ -141,8 +156,6 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
                 now
         );
 
-        invitation.accept(now);
-        invitations.save(invitation);
         IdentityAccount saved = identityAccounts.save(account);
         if (newAccount) {
             events.publishEvent(new com.minutemart.quickcommerce.identity.events.IdentityCreated(
@@ -167,6 +180,10 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
     @Override
     @Transactional
     public RoleAssignmentView assignRole(AssignRoleCommand command, UUID performedBy) {
+        return IdentityApiFailures.translate(() -> assignRoleInternal(command, performedBy));
+    }
+
+    private RoleAssignmentView assignRoleInternal(AssignRoleCommand command, UUID performedBy) {
         IdentityAccount performer = identityAccounts.findById(performedBy)
                 .orElseThrow(() -> new IdentityException(IdentityError.IDENTITY_NOT_FOUND));
         if (!performer.hasActiveRole(IdentityRole.ADMIN)) {
@@ -199,6 +216,10 @@ public class IdentityAdministrationApplicationService implements IdentityAdminis
     @Override
     @Transactional
     public void blockIdentity(UUID identityId, UUID performedBy) {
+        IdentityApiFailures.translate(() -> blockIdentityInternal(identityId, performedBy));
+    }
+
+    private void blockIdentityInternal(UUID identityId, UUID performedBy) {
         IdentityAccount performer = identityAccounts.findById(performedBy)
                 .orElseThrow(() -> new IdentityException(IdentityError.IDENTITY_NOT_FOUND));
         if (!performer.hasActiveRole(IdentityRole.ADMIN)) {

@@ -5,6 +5,7 @@ import com.minutemart.quickcommerce.identity.domain.IdentityAccount;
 import com.minutemart.quickcommerce.identity.domain.PhoneNumber;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -36,5 +37,10 @@ public class JpaIdentityAccountRepository implements IdentityAccountRepository {
                 })
                 .orElseGet(() -> IdentityAccountEntity.fromDomain(account));
         return delegate.save(entity).toDomain();
+    }
+
+    @Override
+    public void recordFailedLogin(UUID identityId, int maxAttempts, Instant lockedUntil) {
+        delegate.recordFailedLogin(identityId, maxAttempts, lockedUntil);
     }
 }

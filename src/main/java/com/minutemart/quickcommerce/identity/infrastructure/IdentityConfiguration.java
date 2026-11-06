@@ -9,6 +9,8 @@ import com.minutemart.quickcommerce.identity.application.TokenDigester;
 import com.minutemart.quickcommerce.identity.application.TokenGenerator;
 import com.minutemart.quickcommerce.identity.domain.Invitation;
 import com.minutemart.quickcommerce.identity.domain.PhoneNumber;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -81,42 +83,42 @@ public class IdentityConfiguration {
     }
 
     @Bean
-    @org.springframework.context.annotation.Profile("!dev")
-    OtpDeliveryPort unavailableOtpDelivery(IdentityAuthProperties properties) {
-        if (!"development".equalsIgnoreCase(properties.getDeliveryMode())) {
-            throw new IllegalStateException("Configure a production OTP delivery adapter before starting identity");
-        }
-        return new DevelopmentOtpDelivery();
+    @Profile("!dev")
+    OtpDeliveryPort productionOtpDeliveryRequired() {
+        throw new IllegalStateException(
+                "No production OTP delivery adapter is configured. "
+                        + "Start with the 'dev' profile for local development or provide an adapter.");
     }
 
     @Bean
-    @org.springframework.context.annotation.Profile("!dev")
-    InvitationDeliveryPort unavailableInvitationDelivery(IdentityAuthProperties properties) {
-        if (!"development".equalsIgnoreCase(properties.getDeliveryMode())) {
-            throw new IllegalStateException("Configure a production invitation delivery adapter before starting identity");
-        }
-        return new DevelopmentInvitationDelivery();
+    @Profile("!dev")
+    InvitationDeliveryPort productionInvitationDeliveryRequired() {
+        throw new IllegalStateException(
+                "No production invitation delivery adapter is configured. "
+                        + "Start with the 'dev' profile for local development or provide an adapter.");
     }
 
     private static final class DevelopmentOtpDelivery implements OtpDeliveryPort {
 
-        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DevelopmentOtpDelivery.class);
+        private static final Logger log = LoggerFactory.getLogger(DevelopmentOtpDelivery.class);
 
         @Override
         public void send(PhoneNumber phoneNumber, String code, Instant expiresAt) {
-            log.info("DEVELOPMENT OTP Delivery -> Phone: {}, Code: {}, ExpiresAt: {}",
-                    phoneNumber.masked(), code, expiresAt);
+            log.info("DEVELOPMENT OTP delivery -> phone: {}, expiresAt: {}", phoneNumber.masked(), expiresAt);
+            log.debug("DEVELOPMENT OTP code -> phone: {}, code: {}", phoneNumber.masked(), code);
         }
     }
 
     private static final class DevelopmentInvitationDelivery implements InvitationDeliveryPort {
 
-        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DevelopmentInvitationDelivery.class);
+        private static final Logger log = LoggerFactory.getLogger(DevelopmentInvitationDelivery.class);
 
         @Override
         public void send(Invitation invitation, String rawToken) {
-            log.info("DEVELOPMENT Invitation Delivery -> Phone: {}, Role: {}, Token: {}, ExpiresAt: {}",
-                    invitation.phoneNumber().masked(), invitation.role(), rawToken, invitation.expiresAt());
+            log.info("DEVELOPMENT invitation delivery -> phone: {}, role: {}, expiresAt: {}",
+                    invitation.phoneNumber().masked(), invitation.role(), invitation.expiresAt());
+            log.debug("DEVELOPMENT invitation token -> phone: {}, token: {}",
+                    invitation.phoneNumber().masked(), rawToken);
         }
     }
 }

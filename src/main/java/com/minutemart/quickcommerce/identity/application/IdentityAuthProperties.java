@@ -13,8 +13,11 @@ public class IdentityAuthProperties {
     private Duration accessTokenValidity = Duration.ofMinutes(15);
     private Duration refreshTokenValidity = Duration.ofDays(30);
     private Duration invitationValidity = Duration.ofDays(2);
+    private int loginMaxAttempts = 5;
+    private Duration loginLockDuration = Duration.ofMinutes(15);
+    private boolean rateLimitEnabled = true;
+    private int rateLimitPerMinute = 30;
     private boolean exposeDevelopmentSecrets;
-    private String deliveryMode = "development";
     private String bootstrapAdminPhone;
     private String bootstrapAdminPassword;
 
@@ -66,20 +69,44 @@ public class IdentityAuthProperties {
         this.invitationValidity = invitationValidity;
     }
 
+    public int getLoginMaxAttempts() {
+        return loginMaxAttempts;
+    }
+
+    public void setLoginMaxAttempts(int loginMaxAttempts) {
+        this.loginMaxAttempts = loginMaxAttempts;
+    }
+
+    public Duration getLoginLockDuration() {
+        return loginLockDuration;
+    }
+
+    public void setLoginLockDuration(Duration loginLockDuration) {
+        this.loginLockDuration = loginLockDuration;
+    }
+
+    public boolean isRateLimitEnabled() {
+        return rateLimitEnabled;
+    }
+
+    public void setRateLimitEnabled(boolean rateLimitEnabled) {
+        this.rateLimitEnabled = rateLimitEnabled;
+    }
+
+    public int getRateLimitPerMinute() {
+        return rateLimitPerMinute;
+    }
+
+    public void setRateLimitPerMinute(int rateLimitPerMinute) {
+        this.rateLimitPerMinute = rateLimitPerMinute;
+    }
+
     public boolean isExposeDevelopmentSecrets() {
         return exposeDevelopmentSecrets;
     }
 
     public void setExposeDevelopmentSecrets(boolean exposeDevelopmentSecrets) {
         this.exposeDevelopmentSecrets = exposeDevelopmentSecrets;
-    }
-
-    public String getDeliveryMode() {
-        return deliveryMode;
-    }
-
-    public void setDeliveryMode(String deliveryMode) {
-        this.deliveryMode = deliveryMode;
     }
 
     public String getBootstrapAdminPhone() {

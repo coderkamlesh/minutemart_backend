@@ -20,6 +20,8 @@ public final class IdentityAccount {
     private final Instant createdAt;
     private Instant updatedAt;
     private final Set<RoleAssignment> roleAssignments;
+    private int failedLoginAttempts;
+    private Instant lockedUntil;
 
     private IdentityAccount(
             UUID identityId,
@@ -28,7 +30,9 @@ public final class IdentityAccount {
             String passwordHash,
             Instant createdAt,
             Instant updatedAt,
-            Set<RoleAssignment> roleAssignments
+            Set<RoleAssignment> roleAssignments,
+            int failedLoginAttempts,
+            Instant lockedUntil
     ) {
         this.identityId = Objects.requireNonNull(identityId);
         this.phoneNumber = Objects.requireNonNull(phoneNumber);
@@ -37,11 +41,13 @@ public final class IdentityAccount {
         this.createdAt = Objects.requireNonNull(createdAt);
         this.updatedAt = Objects.requireNonNull(updatedAt);
         this.roleAssignments = new LinkedHashSet<>(roleAssignments);
+        this.failedLoginAttempts = failedLoginAttempts;
+        this.lockedUntil = lockedUntil;
     }
 
     public static IdentityAccount register(UUID identityId, PhoneNumber phoneNumber, Instant now) {
         return new IdentityAccount(identityId, phoneNumber, IdentityStatus.ACTIVE,
-                null, now, now, Set.of());
+                null, now, now, Set.of(), 0, null);
     }
 
     public static IdentityAccount rehydrate(
@@ -51,10 +57,12 @@ public final class IdentityAccount {
             String passwordHash,
             Instant createdAt,
             Instant updatedAt,
-            Set<RoleAssignment> roleAssignments
+            Set<RoleAssignment> roleAssignments,
+            int failedLoginAttempts,
+            Instant lockedUntil
     ) {
         return new IdentityAccount(identityId, phoneNumber, status, passwordHash,
-                createdAt, updatedAt, roleAssignments);
+                createdAt, updatedAt, roleAssignments, failedLoginAttempts, lockedUntil);
     }
 
     public RoleAssignment assignRole(
@@ -113,6 +121,24 @@ public final class IdentityAccount {
             case DELETED -> throw new IdentityException(IdentityError.IDENTITY_DELETED);
             case ACTIVE -> {
             }
+        }
+    }
+
+    public void assertCanLogin(Instant now) {
+        if (isLocked(now)) {
+            throw new IdentityException(IdentityError.IDENTITY_LOCKED);
+        }
+    }
+
+    public boolean isLocked(Instant now) {
+        return lockedUntil != null && lockedUntil.isAfter(now);
+    }
+
+    public void resetFailedLogins(Instant now) {
+        if (failedLoginAttempts != 0 || lockedUntil != null) {
+            failedLoginAttempts = 0;
+            lockedUntil = null;
+            touch(now);
         }
     }
 
@@ -178,6 +204,14 @@ public final class IdentityAccount {
 
     public Instant updatedAt() {
         return updatedAt;
+    }
+
+    public int failedLoginAttempts() {
+        return failedLoginAttempts;
+    }
+
+    public Instant lockedUntil() {
+        return lockedUntil;
     }
 
     public Set<RoleAssignment> roleAssignments() {

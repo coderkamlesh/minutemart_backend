@@ -24,6 +24,7 @@ public class IdentitySecurityConfiguration {
     SecurityFilterChain identitySecurityFilterChain(
             HttpSecurity http,
             IdentityBearerAuthenticationFilter bearerFilter,
+            IdentityRateLimitFilter rateLimitFilter,
             ObjectMapper objectMapper
     ) throws Exception {
         http
@@ -39,7 +40,8 @@ public class IdentitySecurityConfiguration {
                         .accessDeniedHandler(problemAccessDeniedHandler(objectMapper)))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(
-                                "/actuator/**",
+                                "/actuator/health",
+                                "/actuator/health/**",
                                 "/api/v1/auth/otp/challenges",
                                 "/api/v1/auth/otp/verify",
                                 "/api/v1/auth/password/login",
@@ -47,6 +49,7 @@ public class IdentitySecurityConfiguration {
                                 "/api/v1/auth/invitations/accept"
                         ).permitAll()
                         .anyRequest().authenticated())
+                .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(bearerFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

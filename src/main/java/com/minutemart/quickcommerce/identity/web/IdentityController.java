@@ -7,7 +7,6 @@ import com.minutemart.quickcommerce.identity.api.AuthenticationResult;
 import com.minutemart.quickcommerce.identity.api.ChangePasswordCommand;
 import com.minutemart.quickcommerce.identity.api.ClientApplication;
 import com.minutemart.quickcommerce.identity.api.IdentityAdministration;
-import com.minutemart.quickcommerce.identity.api.IdentityAuthentication;
 import com.minutemart.quickcommerce.identity.api.IdentityRole;
 import com.minutemart.quickcommerce.identity.api.IdentityRoleManagement;
 import com.minutemart.quickcommerce.identity.api.InvitationIssued;
@@ -33,6 +32,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.Duration;
 import java.util.Map;
@@ -251,7 +252,14 @@ public class IdentityController {
     }
 
     private static <T> ApiResponse<T> success(String code, String message, T data) {
-        return new ApiResponse<>(code, message, data, Map.of());
+        return new ApiResponse<>(code, message, data, meta());
+    }
+
+    private static Map<String, Object> meta() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+            return Map.of("traceId", IdentityHttpResponses.traceId(attributes.getRequest()));
+        }
+        return Map.of();
     }
 
     public record RequestOtpRequest(
@@ -276,8 +284,8 @@ public class IdentityController {
     public record PasswordLoginRequest(
             @NotBlank @Size(max = 16) String phoneNumber,
             @NotBlank @Size(min = 12, max = 128) String password,
-            @NotNull IdentityRole requestedRole,
-            @NotNull(message = "ScopeType cant be null") ScopeType requestedScopeType,
+            IdentityRole requestedRole,
+            ScopeType requestedScopeType,
             @Size(max = 255) String requestedScopeId,
             @NotNull ClientApplication clientApplication
     ) {

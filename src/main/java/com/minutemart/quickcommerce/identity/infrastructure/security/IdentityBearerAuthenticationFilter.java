@@ -3,7 +3,6 @@ package com.minutemart.quickcommerce.identity.infrastructure.security;
 import tools.jackson.databind.ObjectMapper;
 import com.minutemart.quickcommerce.identity.api.AuthenticatedIdentity;
 import com.minutemart.quickcommerce.identity.api.IdentityAuthentication;
-import com.minutemart.quickcommerce.identity.domain.IdentityException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,8 +62,15 @@ public class IdentityBearerAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        var authenticated = authentication.authenticateAccessToken(token);
+        if (authenticated.isEmpty()) {
+            writeProblem(response, request, HttpStatus.UNAUTHORIZED,
+                    "AUTH_INVALID_TOKEN", "Authentication failed", "The access token is invalid.");
+            return;
+        }
+
         try {
-            AuthenticatedIdentity identity = authentication.authenticateAccessToken(token);
+            AuthenticatedIdentity identity = authenticated.get();
             UsernamePasswordAuthenticationToken current = UsernamePasswordAuthenticationToken.authenticated(
                     identity,
                     null,
@@ -75,9 +81,6 @@ public class IdentityBearerAuthenticationFilter extends OncePerRequestFilter {
             );
             SecurityContextHolder.getContext().setAuthentication(current);
             filterChain.doFilter(request, response);
-        } catch (IdentityException exception) {
-            writeProblem(response, request, HttpStatus.UNAUTHORIZED,
-                    "AUTH_INVALID_TOKEN", "Authentication failed", "The access token is invalid.");
         } finally {
             SecurityContextHolder.clearContext();
         }
