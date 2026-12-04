@@ -8,14 +8,10 @@ Account
 ├── phone_verified
 └── last_login_at
 
-Role
-├── id
-├── name
-└── description
-
 AccountRole
+├── id
 ├── account_id
-└── role_id
+└── role (RoleName enum; unique together with account_id)
 
 Session
 ├── id
