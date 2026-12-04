@@ -16,8 +16,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("identity.security")
 public record SecurityProperties(
         @NotEmpty List<@NotBlank String> allowedOrigins,
-        @NotNull @Valid RefreshCookie refreshCookie,
-        @NotNull @Valid CsrfCookie csrfCookie) {
+        @NotNull @Valid RefreshCookie refreshCookie) {
 
     @AssertTrue(message = "Allowed origins must be explicit HTTP(S) origins without paths, credentials, or wildcards")
     public boolean isAllowedOriginsValid() {
@@ -25,12 +24,6 @@ public record SecurityProperties(
             return true;
         }
         return allowedOrigins.stream().allMatch(SecurityProperties::isOrigin);
-    }
-
-    @AssertTrue(message = "Refresh and CSRF cookies must use different names")
-    public boolean isCookieNamesDistinct() {
-        return refreshCookie == null || csrfCookie == null
-                || !java.util.Objects.equals(refreshCookie.name(), csrfCookie.name());
     }
 
     private static boolean isOrigin(String value) {
@@ -68,19 +61,6 @@ public record SecurityProperties(
         }
 
         @AssertTrue(message = "SameSite=None requires a Secure refresh cookie")
-        public boolean isSameSiteSecure() {
-            return !"None".equals(sameSite) || Boolean.TRUE.equals(secure);
-        }
-    }
-
-    public record CsrfCookie(
-            @NotBlank @Pattern(regexp = "[A-Za-z0-9_-]+") String name,
-            @NotBlank @Pattern(regexp = "/[A-Za-z0-9/_-]*") String path,
-            @NotNull Boolean httpOnly,
-            @NotNull Boolean secure,
-            @NotBlank @Pattern(regexp = "Strict|Lax|None") String sameSite) {
-
-        @AssertTrue(message = "SameSite=None requires a Secure CSRF cookie")
         public boolean isSameSiteSecure() {
             return !"None".equals(sameSite) || Boolean.TRUE.equals(secure);
         }

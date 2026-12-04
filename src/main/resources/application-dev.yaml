@@ -17,8 +17,15 @@ spring:
     locations: classpath:db/migration
 
 identity:
+  security:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    refresh-cookie:
+      secure: false
+  jwt:
+    secret: ${JWT_SECRET:dev-only-jwt-signing-secret-change-in-prod-32bytes!}
   otp:
     sender: mock
+    hmac-secret: ${OTP_HMAC_SECRET:dev-only-otp-hmac-secret-change-in-prod-32bytes!!}
 
 management:
   endpoints:

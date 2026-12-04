@@ -42,7 +42,10 @@ public class OtpChallenge {
     @Column(name = "consumed_at")
     private Instant consumedAt;
 
-    public OtpChallenge(String destination, String codeHash, String purpose, Instant expiresAt) {
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public OtpChallenge(String destination, String codeHash, String purpose, Instant expiresAt, Instant createdAt) {
         if (destination == null || destination.isBlank()) {
             throw new IllegalArgumentException("OTP destination is required.");
         }
@@ -56,5 +59,29 @@ public class OtpChallenge {
         this.codeHash = codeHash;
         this.purpose = purpose;
         this.expiresAt = Objects.requireNonNull(expiresAt, "OTP expiry is required.");
+        this.createdAt = Objects.requireNonNull(createdAt, "OTP creation time is required.");
+    }
+
+    public boolean isExpired(Instant now) {
+        return !now.isBefore(this.expiresAt);
+    }
+
+    public boolean isConsumed() {
+        return this.consumedAt != null;
+    }
+
+    public boolean isExhausted(int maxAttempts) {
+        return this.attempts >= maxAttempts;
+    }
+
+    public void recordFailedAttempt() {
+        this.attempts++;
+    }
+
+    public void markConsumed(Instant now) {
+        if (this.consumedAt != null) {
+            throw new IllegalStateException("OTP challenge is already consumed.");
+        }
+        this.consumedAt = Objects.requireNonNull(now, "Consumption time is required.");
     }
 }

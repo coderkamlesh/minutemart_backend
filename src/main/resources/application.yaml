@@ -26,12 +26,18 @@ identity:
       secure: true
       same-site: Lax
       max-age: 14d
-    csrf-cookie:
-      name: mm_csrf
-      path: /
-      http-only: true
-      secure: true
-      same-site: Lax
+  jwt:
+    issuer: ${JWT_ISSUER:minutemart-identity}
+    audience: ${JWT_AUDIENCE:minutemart-api}
+    secret: ${JWT_SECRET:}
+    access-token-ttl: 10m
+  otp:
+    ttl: 5m
+    max-attempts: 5
+    resend-cooldown: 60s
+    max-requests-per-hour: 5
+    registration-token-ttl: 10m
+    hmac-secret: ${OTP_HMAC_SECRET:}
 
 management:
   endpoints:

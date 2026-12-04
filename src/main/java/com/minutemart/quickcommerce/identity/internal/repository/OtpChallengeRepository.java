@@ -2,6 +2,7 @@ package com.minutemart.quickcommerce.identity.internal.repository;
 
 import com.minutemart.quickcommerce.identity.internal.entity.OtpChallenge;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,4 +16,8 @@ public interface OtpChallengeRepository extends JpaRepository<OtpChallenge, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select challenge from OtpChallenge challenge where challenge.id = :id")
     Optional<OtpChallenge> findByIdForUpdate(@Param("id") UUID id);
+
+    Optional<OtpChallenge> findTopByDestinationAndPurposeOrderByCreatedAtDesc(String destination, String purpose);
+
+    long countByDestinationAndPurposeAndCreatedAtAfter(String destination, String purpose, Instant after);
 }

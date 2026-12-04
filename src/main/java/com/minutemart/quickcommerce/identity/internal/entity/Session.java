@@ -42,8 +42,14 @@ public class Session {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "revocation_reason", length = 64)
+    private String revocationReason;
+
     public Session(UUID accountId, String refreshTokenHash, String deviceId,
-                   String ipAddress, Instant expiresAt) {
+                   String ipAddress, Instant expiresAt, Instant createdAt) {
         this.accountId = Objects.requireNonNull(accountId, "Account ID is required.");
         if (refreshTokenHash == null || refreshTokenHash.isBlank()) {
             throw new IllegalArgumentException("Refresh token hash is required.");
@@ -52,5 +58,28 @@ public class Session {
         this.deviceId = deviceId;
         this.ipAddress = ipAddress;
         this.expiresAt = Objects.requireNonNull(expiresAt, "Session expiry is required.");
+        this.createdAt = Objects.requireNonNull(createdAt, "Session creation time is required.");
+    }
+
+    public boolean isRevoked() {
+        return this.revokedAt != null;
+    }
+
+    public boolean isExpired(Instant now) {
+        return !now.isBefore(this.expiresAt);
+    }
+
+    public void rotateRefreshTokenHash(String newRefreshTokenHash) {
+        if (newRefreshTokenHash == null || newRefreshTokenHash.isBlank()) {
+            throw new IllegalArgumentException("Refresh token hash is required.");
+        }
+        this.refreshTokenHash = newRefreshTokenHash;
+    }
+
+    public void revoke(Instant now, String reason) {
+        if (this.revokedAt == null) {
+            this.revokedAt = Objects.requireNonNull(now, "Revocation time is required.");
+            this.revocationReason = reason;
+        }
     }
 }

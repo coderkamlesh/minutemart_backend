@@ -48,6 +48,9 @@ public class Account {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    @Column(name = "registration_completed_at")
+    private Instant registrationCompletedAt;
+
     public Account(String email, String phoneNumber, String passwordHash) {
         if ((email == null || email.isBlank()) && (phoneNumber == null || phoneNumber.isBlank())) {
             throw new IllegalArgumentException("An email address or phone number is required.");
@@ -55,5 +58,27 @@ public class Account {
         this.email = email == null || email.isBlank() ? null : email;
         this.phoneNumber = phoneNumber == null || phoneNumber.isBlank() ? null : phoneNumber;
         this.passwordHash = passwordHash;
+    }
+
+    public boolean isActive() {
+        return this.status == AccountStatus.ACTIVE;
+    }
+
+    public boolean isRegistrationCompleted() {
+        return this.registrationCompletedAt != null;
+    }
+
+    public void markPhoneVerified() {
+        this.phoneVerified = true;
+    }
+
+    public void recordLogin(Instant now) {
+        this.lastLoginAt = now;
+    }
+
+    public void completeRegistration(Instant now) {
+        if (this.registrationCompletedAt == null) {
+            this.registrationCompletedAt = now;
+        }
     }
 }

@@ -8,7 +8,7 @@ Agreed direction:
 
 - Implement access and refresh tokens in the existing identity module.
 - Browser refresh tokens use an HttpOnly cookie.
-- Protect cookie-authenticated operations against CSRF.
+- Protect cookie-authenticated operations with `SameSite=Lax` and exact `Origin` allowlist validation.
 - Keep the existing modular monolith and module boundaries.
 
 Confirmed consumer authentication flow:
@@ -29,7 +29,7 @@ This document does not implement endpoints, change dependencies, modify configur
 4. Short-lived JWT access tokens.
 5. Opaque refresh tokens, server-side session persistence, and rotation.
 6. Refresh-token reuse detection and session revocation.
-7. Browser cookie, CSRF, and CORS policies.
+7. Browser cookie, exact `Origin` validation, and CORS policies.
 8. Logout and logout-all behavior.
 9. Approved identity registration contracts/events for customer onboarding.
 
@@ -128,48 +128,41 @@ Proposed production policy:
 - Cross-origin is not necessarily cross-site: frontend and API subdomains can be same-site when their schemes and registrable domain match.
 - Truly cross-site deployment requires a separate review of `SameSite=None; Secure`, CSRF, credentialed CORS, and third-party-cookie restrictions.
 
-## 4. CSRF and CORS policy
+## 4. Origin validation and CORS policy
 
-### 4.1 Why CSRF protection remains necessary
+### 4.1 Why Origin validation remains necessary
 
 HttpOnly prevents JavaScript from reading the refresh cookie. It does not stop the browser from automatically sending it. Access-token usage elsewhere does not protect a cookie-authenticated refresh or logout request.
 
-### 4.2 Proposed CSRF design
+### 4.2 Origin validation design
 
-Use a supported CSRF-token mechanism for browser authentication routes:
+Instead of a CSRF token repository and bootstrap endpoint, protect cookie-authenticated browser routes with `SameSite=Lax` plus exact `Origin` allowlist validation:
 
-1. Browser obtains a CSRF token from a bootstrap endpoint.
-2. Browser sends the token in an explicit request header on unsafe authentication requests.
-3. Server validates the submitted token using the selected supported repository/handler.
-4. Refresh-token cookies remain HttpOnly.
-5. If a CSRF cookie is intentionally JavaScript-readable, it contains only CSRF material, never an authentication token.
-6. Renew/bootstrap CSRF material after authentication or logout when the selected integration clears it.
-
-The exact repository, request handler, header name, and bootstrap representation must be verified against the project's managed Spring Security version before coding. Do not copy newer documentation APIs without checking compatibility.
+1. Disable Spring Security's token-based CSRF repository for the stateless API.
+2. On `POST /api/v1/identity/auth/refresh` and `POST /api/v1/identity/auth/logout`, require an `Origin` header that exactly matches the configured `allowedOrigins` list; reject missing or untrusted origins with `403`.
+3. Refresh-token cookies remain `HttpOnly`, `Secure`, and `SameSite=Lax`.
+4. Bearer-only business APIs and non-cookie auth endpoints do not rely on ambient cookies.
 
 Route policy:
 
 | Route type | Policy |
 |---|---|
-| CSRF bootstrap GET | Public, safe, no authentication changes |
-| OTP request/verify POST | CSRF-protected browser auth flow; public access does not mean CSRF bypass |
-| Refresh POST | CSRF protection required |
-| Cookie-based logout POST | CSRF protection required |
-| Logout-all POST | Bearer authentication required; include in protected auth-route policy |
-| Business API using only explicit bearer authentication | May be excluded from CSRF checks |
+| OTP request/verify POST | Public browser auth flow; does not authenticate via cookie |
+| Registration completion POST | Public onboarding flow using registration-only credential; does not authenticate via cookie |
+| Refresh POST | Exact `Origin` allowlist check + `SameSite=Lax` cookie |
+| Cookie-based logout POST | Exact `Origin` allowlist check + `SameSite=Lax` cookie |
+| Logout-all POST | Bearer authentication required |
+| Business API using only explicit bearer authentication | Bearer authentication only; no cookie fallback |
 
-Only exclude an API if it cannot authenticate through ambient cookies, HTTP Basic, or fallback sessions.
-
-SameSite is defense in depth, not the only CSRF control. CORS alone is not a complete CSRF defense.
+SameSite is defense in depth, not the only cross-site control. Exact `Origin` validation also protects against compromised sibling subdomains.
 
 ### 4.3 CORS
 
 - Allow only approved frontend origins; never reflect arbitrary origins.
 - Enable credentials only where needed for browser cookie flows.
-- Allow the selected CSRF header and Authorization header explicitly.
+- Allow `Authorization` and `Content-Type` headers explicitly.
 - Handle preflight without requiring user authentication.
 - Do not combine wildcard allowed origins with credentialed browser requests.
-- Validate untrusted request origins as additional defense where appropriate.
 
 ## 5. Proposed HTTP surface
 
@@ -179,7 +172,6 @@ Base path: `/api/v1/identity/auth`.
 
 | Method | Route | Purpose | Success |
 |---|---|---|---|
-| GET | `/csrf` | Bootstrap current CSRF material | 200 |
 | POST | `/otp/request` | Request a phone OTP | 202 |
 | POST | `/otp/verify` | Consume OTP; return tokens or registration-required result | 200 |
 | POST | `/refresh` | Rotate refresh token and issue access token | 200 |
@@ -194,7 +186,7 @@ Proposed additional customer-owned route:
 |---|---|---|---|
 | POST | `/api/v1/customer/registration/complete` | Complete profile using a registration-only credential, then issue tokens | 200 |
 
-This route is outside the refresh-cookie path deliberately: registration uses its explicit limited credential, not a refresh cookie. Its exact browser CSRF policy must be finalized with the selected security integration; include it in the protected browser onboarding flow by default.
+This route is outside the refresh-cookie path deliberately: registration uses its explicit limited credential, not a refresh cookie.
 
 ### 5.1 OTP request
 
@@ -272,16 +264,16 @@ Before implementation, approve the exact completion marker, API contracts, and r
 ### 5.4 Refresh
 
 - Read the refresh value only from its cookie.
-- Require valid CSRF material.
+- Require an exact `Origin` match against `allowedOrigins`.
 - Return a new access token and replace the refresh cookie.
 - Return generic authentication failures without exposing token-history details.
-- Use `Cache-Control: no-store` for token responses and CSRF bootstrap responses.
+- Use `Cache-Control: no-store` for token responses.
 
 ### 5.5 Logout
 
 - Revoke the entire current session/token family, not only its latest token.
 - Clear the refresh cookie.
-- Keep the operation idempotent for a missing/already-revoked session after CSRF validation.
+- Keep the operation idempotent for a missing/already-revoked session after `Origin` validation.
 - Do not require a still-valid access token for cookie-based logout.
 - Browser clears its in-memory access token.
 
@@ -293,7 +285,7 @@ Use the project's established error envelope, with stable error codes and no sen
 |---|---|
 | 400 | Malformed input |
 | 401 | Invalid OTP/authentication or unusable refresh credential |
-| 403 | CSRF failure or authenticated authorization denial |
+| 403 | Untrusted/missing `Origin` on cookie-auth routes or authenticated authorization denial |
 | 429 | OTP/refresh abuse limits; include retry guidance where appropriate |
 | 503 | Temporary delivery-provider failure |
 
@@ -397,7 +389,7 @@ A registration-completed event, if needed, represents successful finalization an
 Before implementation:
 
 1. Recheck pinned dependencies and their managed versions.
-2. Verify compatible supported JWT issuance/validation and CSRF APIs in official documentation.
+2. Verify compatible supported JWT issuance/validation APIs in official documentation.
 3. Present exact dependency coordinates and managed-version rationale for user approval if additions are needed.
 4. Do not edit `pom.xml` or install dependencies automatically.
 
@@ -432,7 +424,7 @@ Approve:
 
 ### Step 2 — Dependency and schema proposal
 
-- Resolve JWT/CSRF compatibility for the pinned project versions.
+- Resolve JWT compatibility for the pinned project versions.
 - Propose required dependency snippets without editing dependencies.
 - Propose the new migration and existing-session transition policy.
 - Obtain approval before dependency, schema, public-contract, or architectural changes.
@@ -449,8 +441,7 @@ Approve:
 
 - Implement supported JWT issuance/validation and secure opaque-token generation/hashing.
 - Implement cookie creation/clearing.
-- Implement CSRF bootstrap and validation.
-- Apply explicit CORS and bearer-only route policy.
+- Apply exact `Origin` validation on cookie-auth routes and explicit CORS policy.
 - Add typed, validated configuration and secret references.
 
 ### Step 5 — Mobile OTP and registration vertical slice
@@ -513,13 +504,13 @@ Approve:
 
 ### Browser security
 
-- Missing/invalid CSRF material rejects protected auth requests.
-- SameSite and HttpOnly are not treated as replacements for CSRF validation.
+- Missing/untrusted `Origin` header rejects `/refresh` and `/logout` with `403`.
+- SameSite and HttpOnly are not treated as the sole cross-site control.
 - Disallowed origins cannot perform credentialed API reads.
 - Cookie attributes and deletion identity match.
 - Bearer-only APIs never silently fall back to cookie authentication.
-- Page reload can bootstrap CSRF and refresh without a persisted access token.
-- Token/CSRF responses are not cached.
+- Page reload can refresh without a persisted access token.
+- Token responses are not cached.
 
 ### Architecture and runtime
 
@@ -536,13 +527,13 @@ Phase 1 identity is complete when:
 - Registered consumers receive a memory-held access token and HttpOnly refresh cookie immediately after successful OTP verification.
 - New consumers receive those tokens only after submitting valid name, date of birth, and all approved required registration details.
 - Incomplete registrations are resumable and never mistaken for completed registrations.
-- Cookie-authenticated operations enforce CSRF protection.
+- Cookie-authenticated operations enforce `SameSite=Lax` and exact `Origin` validation.
 - Refresh rotation and retained-history replay detection work transactionally.
 - Logout semantics and stateless JWT revocation limitations are documented.
 - Account state, role assignment, throttling, and secret handling meet the agreed policy.
 - Approved migrations and dependencies preserve existing project constraints.
 - Tests cover the matrix above, with executed/unexecuted checks reported honestly.
-- Frontend documentation specifies credentials, CSRF bootstrap, refresh coordination, errors, and logout behavior.
+- Frontend documentation specifies credentials, refresh coordination, errors, and logout behavior.
 
 ## 12. References and documentation limitations
 
