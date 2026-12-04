@@ -1,0 +1,86 @@
+StockLocation
+├── id
+├── location_type
+├── reference_id
+└── status
+
+InventoryBatch
+├── id
+├── sku_id
+├── seller_id
+├── batch_number
+├── manufacture_date
+├── expiry_date
+├── unit_cost
+└── status
+
+Stock
+├── id
+├── stock_location_id
+├── sku_id
+├── batch_id
+├── bin_id
+├── on_hand_quantity
+├── reserved_quantity
+├── blocked_quantity
+└── version
+
+StockReservation
+├── id
+├── order_id
+├── stock_id
+├── quantity
+├── status
+├── expires_at
+└── released_at
+
+StockMovement
+├── id
+├── stock_id
+├── movement_type
+├── quantity
+├── reference_type
+├── reference_id
+├── performed_by
+└── occurred_at
+
+StockTransfer
+├── id
+├── transfer_number
+├── source_location_id
+├── destination_location_id
+├── replenishment_request_id
+├── status
+├── dispatched_at
+└── received_at
+
+StockTransferItem
+├── id
+├── transfer_id
+├── sku_id
+├── batch_id
+├── requested_quantity
+├── dispatched_quantity
+└── received_quantity
+
+StockAdjustment
+├── id
+├── stock_id
+├── quantity_delta
+├── reason
+├── approved_by
+└── status
+
+StockCount
+├── id
+├── stock_location_id
+├── status
+├── counted_by
+└── completed_at
+
+StockCountItem
+├── id
+├── stock_count_id
+├── stock_id
+├── expected_quantity
+└── counted_quantity

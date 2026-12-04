@@ -1,0 +1,80 @@
+Payment
+├── id
+├── order_id
+├── customer_id
+├── amount
+├── currency
+├── payment_method
+├── status
+├── idempotency_key
+└── paid_at
+
+PaymentAttempt
+├── id
+├── payment_id
+├── provider
+├── provider_order_id
+├── provider_payment_id
+├── status
+├── failure_code
+└── failure_reason
+
+PaymentTransaction
+├── id
+├── payment_attempt_id
+├── transaction_type
+├── provider_transaction_id
+├── amount
+├── status
+└── processed_at
+
+Refund
+├── id
+├── payment_id
+├── order_return_id
+├── amount
+├── reason
+├── provider_refund_id
+├── status
+└── refunded_at
+
+PaymentWebhook
+├── id
+├── provider
+├── provider_event_id
+├── event_type
+├── payload
+├── processing_status
+├── retry_count
+└── processed_at
+
+SellerSettlement
+├── id
+├── seller_id
+├── settlement_type
+├── period_start
+├── period_end
+├── gross_amount
+├── commission_amount
+├── deduction_amount
+├── net_amount
+├── status
+└── settled_at
+
+SellerSettlementItem
+├── id
+├── settlement_id
+├── reference_type
+├── reference_id
+├── gross_amount
+├── fee_amount
+└── payable_amount
+
+SellerPayout
+├── id
+├── settlement_id
+├── bank_account_id
+├── amount
+├── provider_reference
+├── status
+└── paid_at

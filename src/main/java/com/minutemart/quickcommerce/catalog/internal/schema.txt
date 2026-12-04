@@ -1,0 +1,80 @@
+Category
+├── id
+├── parent_id
+├── name
+├── slug
+├── description
+├── image_url
+├── display_order
+└── status
+
+Brand
+├── id
+├── name
+├── slug
+├── logo_url
+└── status
+
+Product
+├── id
+├── category_id
+├── brand_id
+├── name
+├── slug
+├── description
+├── product_type
+├── manufacturer
+├── country_of_origin
+├── tax_category_id
+└── status
+
+ProductSku
+├── id
+├── product_id
+├── sku_code
+├── name
+├── pack_quantity
+├── unit_of_measure
+├── net_weight
+├── gross_weight
+├── shelf_life_days
+├── storage_type
+├── is_perishable
+└── status
+
+SkuBarcode
+├── id
+├── sku_id
+├── barcode
+└── barcode_type
+
+SkuImage
+├── id
+├── sku_id
+├── image_url
+├── alt_text
+├── display_order
+└── is_primary
+
+AttributeDefinition
+├── id
+├── category_id
+├── name
+├── data_type
+└── unit
+
+SkuAttribute
+├── id
+├── sku_id
+├── attribute_id
+└── attribute_value
+
+ProductCompliance
+├── id
+├── product_id
+├── license_number
+├── ingredients
+├── allergens
+├── nutritional_information
+├── storage_instructions
+└── warnings

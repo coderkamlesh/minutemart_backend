@@ -1,0 +1,30 @@
+ProductSearchDocument
+├── sku_id
+├── store_id
+├── product_name
+├── sku_name
+├── brand_name
+├── category_names
+├── keywords
+├── attributes
+├── mrp
+├── selling_price
+├── discount_percentage
+├── available_quantity
+├── in_stock
+├── image_url
+└── indexed_at
+
+SearchSynonym
+├── id
+├── term
+├── synonyms
+└── status
+
+SearchHistory
+├── id
+├── customer_id
+├── search_query
+├── store_id
+├── result_count
+└── searched_at

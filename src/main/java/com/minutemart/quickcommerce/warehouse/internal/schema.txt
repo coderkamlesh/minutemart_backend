@@ -1,0 +1,80 @@
+Warehouse
+├── id
+├── code
+├── name
+├── address
+├── city
+├── state
+├── postal_code
+├── latitude
+├── longitude
+├── storage_capacity
+└── status
+
+WarehouseZone
+├── id
+├── warehouse_id
+├── code
+├── name
+└── storage_type
+
+WarehouseBin
+├── id
+├── zone_id
+├── bin_code
+├── capacity
+└── status
+
+WarehouseStaff
+├── id
+├── warehouse_id
+├── account_id
+└── designation
+
+PurchaseOrder
+├── id
+├── purchase_order_number
+├── seller_id
+├── warehouse_id
+├── status
+├── total_amount
+├── ordered_at
+└── expected_delivery_at
+
+PurchaseOrderItem
+├── id
+├── purchase_order_id
+├── sku_id
+├── seller_listing_id
+├── ordered_quantity
+├── received_quantity
+├── unit_cost
+└── tax_amount
+
+GoodsReceipt
+├── id
+├── purchase_order_id
+├── warehouse_id
+├── received_by
+├── received_at
+└── status
+
+GoodsReceiptItem
+├── id
+├── goods_receipt_id
+├── purchase_order_item_id
+├── sku_id
+├── batch_number
+├── manufactured_at
+├── expiry_date
+├── received_quantity
+├── accepted_quantity
+└── rejected_quantity
+
+QualityInspection
+├── id
+├── goods_receipt_item_id
+├── inspected_by
+├── result
+├── rejection_reason
+└── inspected_at

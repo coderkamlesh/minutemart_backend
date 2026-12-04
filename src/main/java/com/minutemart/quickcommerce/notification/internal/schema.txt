@@ -1,0 +1,46 @@
+Notification
+├── id
+├── account_id
+├── channel
+├── notification_type
+├── title
+├── body
+├── reference_id
+├── status
+├── scheduled_at
+├── sent_at
+└── read_at
+
+NotificationTemplate
+├── id
+├── template_code
+├── channel
+├── language
+├── subject
+├── body
+└── status
+
+NotificationPreference
+├── id
+├── account_id
+├── notification_type
+├── channel
+└── enabled
+
+DeviceToken
+├── id
+├── account_id
+├── device_id
+├── token
+├── platform
+└── status
+
+NotificationAttempt
+├── id
+├── notification_id
+├── provider
+├── provider_message_id
+├── attempt_number
+├── status
+├── failure_reason
+└── attempted_at

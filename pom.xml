@@ -11,21 +11,8 @@
 	<groupId>com.minutemart</groupId>
 	<artifactId>quickcommerce</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
-	<url/>
-	<licenses>
-		<license/>
-	</licenses>
-	<developers>
-		<developer/>
-	</developers>
-	<scm>
-		<connection/>
-		<developerConnection/>
-		<tag/>
-		<url/>
-	</scm>
+	<name>MinuteMart Backend</name>
+	<description>Backend services for the MinuteMart quick-commerce platform.</description>
 	<properties>
 		<java.version>21</java.version>
 		<spring-modulith.version>2.0.8</spring-modulith.version>
@@ -99,6 +86,12 @@
 			<artifactId>spring-modulith-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>1.18.48</version>
+            <scope>provided</scope>
+        </dependency>
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>

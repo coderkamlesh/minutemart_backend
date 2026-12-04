@@ -1,0 +1,32 @@
+ServiceZone
+├── id
+├── name
+├── city
+├── zone_geometry
+├── status
+└── priority
+
+StoreServiceZone
+├── id
+├── store_id
+├── service_zone_id
+├── priority
+├── maximum_delivery_distance
+└── status
+
+DeliveryCapacity
+├── id
+├── store_id
+├── window_start
+├── window_end
+├── maximum_orders
+├── allocated_orders
+└── version
+
+ServiceRestriction
+├── id
+├── service_zone_id
+├── reason
+├── starts_at
+├── ends_at
+└── status

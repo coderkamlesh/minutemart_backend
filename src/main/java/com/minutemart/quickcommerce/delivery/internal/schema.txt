@@ -1,0 +1,85 @@
+DeliveryPartner
+├── id
+├── account_id
+├── name
+├── phone_number
+├── verification_status
+├── availability_status
+└── status
+
+DeliveryPartnerDocument
+├── id
+├── delivery_partner_id
+├── document_type
+├── document_number
+├── document_url
+├── verification_status
+└── expires_at
+
+Vehicle
+├── id
+├── delivery_partner_id
+├── vehicle_type
+├── registration_number
+└── status
+
+DeliveryPartnerShift
+├── id
+├── delivery_partner_id
+├── store_id
+├── starts_at
+├── ends_at
+└── status
+
+Delivery
+├── id
+├── order_id
+├── store_id
+├── delivery_partner_id
+├── status
+├── estimated_delivery_at
+├── picked_up_at
+├── delivered_at
+└── version
+
+DeliveryAssignment
+├── id
+├── delivery_id
+├── delivery_partner_id
+├── status
+├── assigned_at
+├── accepted_at
+└── rejected_at
+
+DeliveryLocation
+├── id
+├── delivery_id
+├── latitude
+├── longitude
+├── accuracy
+└── recorded_at
+
+DeliveryStatusHistory
+├── id
+├── delivery_id
+├── previous_status
+├── new_status
+├── reason
+└── changed_at
+
+DeliveryProof
+├── id
+├── delivery_id
+├── proof_type
+├── proof_url
+├── verification_code_hash
+└── verified_at
+
+DeliveryPartnerEarning
+├── id
+├── delivery_partner_id
+├── delivery_id
+├── base_amount
+├── incentive_amount
+├── total_amount
+└── payout_status

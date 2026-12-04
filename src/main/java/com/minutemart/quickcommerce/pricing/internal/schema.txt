@@ -1,0 +1,40 @@
+SkuPrice
+├── id
+├── sku_id
+├── store_id
+├── mrp
+├── selling_price
+├── currency
+├── effective_from
+├── effective_until
+└── status
+
+TaxCategory
+├── id
+├── name
+├── hsn_code
+└── description
+
+TaxRate
+├── id
+├── tax_category_id
+├── rate_percentage
+├── effective_from
+└── effective_until
+
+DeliveryFeeRule
+├── id
+├── store_id
+├── minimum_order_value
+├── maximum_order_value
+├── base_fee
+├── distance_fee
+├── free_delivery_threshold
+└── status
+
+HandlingFeeRule
+├── id
+├── store_id
+├── fee_amount
+├── effective_from
+└── status

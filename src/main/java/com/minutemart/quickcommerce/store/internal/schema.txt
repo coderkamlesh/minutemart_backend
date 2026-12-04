@@ -1,0 +1,64 @@
+DarkStore
+├── id
+├── code
+├── name
+├── replenishment_warehouse_id
+├── address
+├── city
+├── state
+├── postal_code
+├── latitude
+├── longitude
+├── status
+└── accepting_orders
+
+StoreOperatingHour
+├── id
+├── store_id
+├── day_of_week
+├── opens_at
+├── closes_at
+└── is_closed
+
+StoreStaff
+├── id
+├── store_id
+├── account_id
+├── designation
+└── status
+
+StoreZone
+├── id
+├── store_id
+├── name
+├── code
+└── storage_type
+
+StoreBin
+├── id
+├── zone_id
+├── bin_code
+└── status
+
+StoreAssortment
+├── id
+├── store_id
+├── sku_id
+├── is_listed
+├── reorder_level
+└── maximum_stock_level
+
+ReplenishmentRequest
+├── id
+├── store_id
+├── warehouse_id
+├── status
+├── priority
+└── requested_at
+
+ReplenishmentRequestItem
+├── id
+├── request_id
+├── sku_id
+├── requested_quantity
+└── approved_quantity

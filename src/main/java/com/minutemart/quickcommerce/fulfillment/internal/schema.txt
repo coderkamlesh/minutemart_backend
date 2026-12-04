@@ -1,0 +1,58 @@
+Fulfillment
+├── id
+├── order_id
+├── store_id
+├── status
+├── started_at
+└── completed_at
+
+PickList
+├── id
+├── fulfillment_id
+├── assigned_to
+├── status
+├── started_at
+└── completed_at
+
+PickListItem
+├── id
+├── pick_list_id
+├── order_item_id
+├── sku_id
+├── stock_id
+├── batch_id
+├── bin_id
+├── requested_quantity
+├── picked_quantity
+├── status
+└── exception_reason
+
+PackingTask
+├── id
+├── fulfillment_id
+├── packed_by
+├── status
+└── completed_at
+
+ShipmentPackage
+├── id
+├── fulfillment_id
+├── package_code
+├── package_type
+├── weight
+└── status
+
+ShipmentPackageItem
+├── id
+├── package_id
+├── order_item_id
+└── quantity
+
+Handover
+├── id
+├── fulfillment_id
+├── delivery_id
+├── handed_over_by
+├── received_by
+├── verification_code_hash
+└── handed_over_at

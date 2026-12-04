@@ -1,0 +1,39 @@
+Customer
+├── id
+├── account_id
+├── first_name
+├── last_name
+├── profile_image_url
+├── date_of_birth
+└── status
+
+CustomerAddress
+├── id
+├── customer_id
+├── label
+├── recipient_name
+├── recipient_phone
+├── address_line_1
+├── address_line_2
+├── landmark
+├── city
+├── state
+├── postal_code
+├── country_code
+├── latitude
+├── longitude
+├── delivery_instructions
+└── is_default
+
+CustomerPreference
+├── id
+├── customer_id
+├── preferred_language
+├── marketing_opt_in
+└── dietary_preferences
+
+WishlistItem
+├── id
+├── customer_id
+├── sku_id
+└── added_at

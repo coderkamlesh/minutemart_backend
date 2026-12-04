@@ -1,0 +1,51 @@
+Promotion
+├── id
+├── name
+├── description
+├── promotion_type
+├── discount_type
+├── discount_value
+├── maximum_discount
+├── minimum_order_value
+├── starts_at
+├── ends_at
+├── priority
+├── stackable
+└── status
+
+Coupon
+├── id
+├── promotion_id
+├── code
+├── total_usage_limit
+├── per_customer_limit
+└── status
+
+PromotionSku
+├── promotion_id
+└── sku_id
+
+PromotionCategory
+├── promotion_id
+└── category_id
+
+PromotionStore
+├── promotion_id
+└── store_id
+
+PromotionRule
+├── id
+├── promotion_id
+├── rule_type
+├── operator
+└── rule_value
+
+PromotionRedemption
+├── id
+├── promotion_id
+├── coupon_id
+├── customer_id
+├── order_id
+├── discount_amount
+├── status
+└── redeemed_at

@@ -1,0 +1,36 @@
+Account
+├── id
+├── email
+├── phone_number
+├── password_hash
+├── status
+├── email_verified
+├── phone_verified
+└── last_login_at
+
+Role
+├── id
+├── name
+└── description
+
+AccountRole
+├── account_id
+└── role_id
+
+Session
+├── id
+├── account_id
+├── refresh_token_hash
+├── device_id
+├── ip_address
+├── expires_at
+└── revoked_at
+
+OtpChallenge
+├── id
+├── destination
+├── code_hash
+├── purpose
+├── attempts
+├── expires_at
+└── consumed_at

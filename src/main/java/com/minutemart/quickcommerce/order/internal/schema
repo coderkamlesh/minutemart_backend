@@ -1,0 +1,85 @@
+Order
+├── id
+├── order_number
+├── customer_id
+├── store_id
+├── status
+├── currency
+├── subtotal
+├── discount_amount
+├── tax_amount
+├── delivery_fee
+├── handling_fee
+├── grand_total
+├── idempotency_key
+├── placed_at
+├── confirmed_at
+├── cancelled_at
+└── version
+
+OrderItem
+├── id
+├── order_id
+├── sku_id
+├── product_name
+├── sku_name
+├── product_image_url
+├── quantity
+├── unit_mrp
+├── unit_selling_price
+├── discount_amount
+├── tax_amount
+├── total_amount
+└── status
+
+OrderAddress
+├── id
+├── order_id
+├── recipient_name
+├── recipient_phone
+├── address_line_1
+├── address_line_2
+├── landmark
+├── city
+├── state
+├── postal_code
+├── latitude
+├── longitude
+└── delivery_instructions
+
+OrderDiscount
+├── id
+├── order_id
+├── promotion_id
+├── coupon_code
+└── discount_amount
+
+OrderStatusHistory
+├── id
+├── order_id
+├── previous_status
+├── new_status
+├── reason
+├── changed_by
+└── changed_at
+
+OrderCancellation
+├── id
+├── order_id
+├── requested_by
+├── reason
+└── cancelled_at
+
+OrderReturn
+├── id
+├── order_id
+├── reason
+├── status
+└── requested_at
+
+OrderReturnItem
+├── id
+├── return_id
+├── order_item_id
+├── quantity
+└── resolution

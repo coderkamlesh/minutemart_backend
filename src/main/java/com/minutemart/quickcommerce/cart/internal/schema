@@ -1,0 +1,21 @@
+Cart
+├── id
+├── customer_id
+├── store_id
+├── status
+├── expires_at
+└── version
+
+CartItem
+├── id
+├── cart_id
+├── sku_id
+├── quantity
+├── added_unit_price
+└── added_at
+
+CartCoupon
+├── id
+├── cart_id
+├── coupon_code
+└── applied_at

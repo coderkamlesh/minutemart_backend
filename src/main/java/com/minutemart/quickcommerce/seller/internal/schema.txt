@@ -1,0 +1,67 @@
+Seller
+├── id
+├── legal_name
+├── display_name
+├── seller_type
+├── gst_number
+├── pan_number
+├── contact_email
+├── contact_phone
+├── status
+└── approved_at
+
+SellerMember
+├── id
+├── seller_id
+├── account_id
+├── designation
+└── status
+
+SellerAddress
+├── id
+├── seller_id
+├── address_type
+├── address_line_1
+├── address_line_2
+├── city
+├── state
+├── postal_code
+└── country_code
+
+SellerDocument
+├── id
+├── seller_id
+├── document_type
+├── document_number
+├── document_url
+├── verification_status
+└── expires_at
+
+SellerBankAccount
+├── id
+├── seller_id
+├── beneficiary_name
+├── account_number_encrypted
+├── ifsc_code
+└── verification_status
+
+SellerAgreement
+├── id
+├── seller_id
+├── agreement_type
+├── commission_rate
+├── payment_cycle_days
+├── effective_from
+├── effective_until
+└── status
+
+SellerListing
+├── id
+├── seller_id
+├── sku_id
+├── seller_sku_code
+├── supply_price
+├── minimum_order_quantity
+├── lead_time_days
+├── status
+└── approved_at
