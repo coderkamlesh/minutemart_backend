@@ -11,25 +11,33 @@ Agreed direction:
 - Protect cookie-authenticated operations against CSRF.
 - Keep the existing modular monolith and module boundaries.
 
-Planning assumption: customer authentication uses phone OTP. Confirm this before implementing the login flow.
+Confirmed consumer authentication flow:
+
+- Accept only a mobile number for authentication; no password or email verification.
+- Verify the mobile number with an OTP before deciding the next step.
+- A registered consumer receives access/refresh tokens immediately after successful OTP verification.
+- An unregistered consumer must submit name, date of birth, and the approved necessary profile details before receiving access/refresh tokens.
+- OTP verification alone does not make an incomplete consumer registration a registered consumer.
 
 This document does not implement endpoints, change dependencies, modify configuration, or apply migrations.
 
 ### In scope
 
 1. Phone OTP request and verification.
-2. Customer account creation or login after successful verification.
-3. Short-lived JWT access tokens.
-4. Opaque refresh tokens, server-side session persistence, and rotation.
-5. Refresh-token reuse detection and session revocation.
-6. Browser cookie, CSRF, and CORS policies.
-7. Logout and logout-all behavior.
-8. An identity-owned registration event for eventual customer provisioning.
+2. Registration-state resolution after successful mobile OTP verification.
+3. New-consumer registration with name, date of birth, and approved required profile details before token issuance.
+4. Short-lived JWT access tokens.
+5. Opaque refresh tokens, server-side session persistence, and rotation.
+6. Refresh-token reuse detection and session revocation.
+7. Browser cookie, CSRF, and CORS policies.
+8. Logout and logout-all behavior.
+9. Approved identity registration contracts/events for customer onboarding.
 
 ### Out of scope
 
-- Customer profiles, addresses, preferences, and wishlists.
-- Password login, social login, and password recovery.
+- Customer profile management beyond the initial required registration details.
+- Addresses, preferences, and wishlists.
+- Password login, email verification, social login, and password recovery.
 - Full authorization-server infrastructure or third-party OAuth integrations.
 - Native mobile implementation; its refresh-token transport requires a separate contract.
 - New business modules, brokers, distributed caches, or custom outbox infrastructure.
@@ -83,7 +91,22 @@ Preserve V1; any approved persistence extension must use a new globally unique m
 - Each login creates an independent session/token family.
 - Device ID and IP address are audit metadata, not proof of identity.
 
-### 3.3 Browser cookie
+### 3.3 Registration-only credential
+
+For an OTP-verified consumer who has not completed registration:
+
+- Return a short-lived, opaque, single-use registration credential instead of access/refresh tokens.
+- Proposed lifetime: 10 minutes; expiry requires mobile OTP verification again.
+- Bind the credential to the verified mobile identity and registration purpose.
+- Store only its hash; do not log the raw credential.
+- Accept it only for completing the bound consumer registration, never as a business-API bearer token or refresh token.
+- Keep it in browser memory and submit it explicitly with the registration-completion request.
+- Derive the mobile identity from server-side verified state; never trust a replacement mobile/account ID supplied by the client.
+- Restrict retries and concurrent completion; consume it only as part of a safely finalized registration.
+
+This credential proves mobile verification for onboarding; it does not grant authenticated customer access.
+
+### 3.4 Browser cookie
 
 Proposed production policy:
 
@@ -158,14 +181,24 @@ Base path: `/api/v1/identity/auth`.
 |---|---|---|---|
 | GET | `/csrf` | Bootstrap current CSRF material | 200 |
 | POST | `/otp/request` | Request a phone OTP | 202 |
-| POST | `/otp/verify` | Consume OTP, create/login account, issue tokens | 200 |
+| POST | `/otp/verify` | Consume OTP; return tokens or registration-required result | 200 |
 | POST | `/refresh` | Rotate refresh token and issue access token | 200 |
 | POST | `/logout` | Revoke current cookie session and clear cookie | 204 |
 | POST | `/logout-all` | Revoke all sessions owned by the bearer-authenticated account | 204 |
 
+`/otp/verify` consumes the OTP and resolves registration state. Issue tokens only for a fully registered consumer.
+
+Proposed additional customer-owned route:
+
+| Method | Route | Purpose | Success |
+|---|---|---|---|
+| POST | `/api/v1/customer/registration/complete` | Complete profile using a registration-only credential, then issue tokens | 200 |
+
+This route is outside the refresh-cookie path deliberately: registration uses its explicit limited credential, not a refresh cookie. Its exact browser CSRF policy must be finalized with the selected security integration; include it in the protected browser onboarding flow by default.
+
 ### 5.1 OTP request
 
-Proposed input: normalized phone number, with a fixed customer-login purpose controlled by the server.
+Proposed input: normalized mobile number only, with a fixed consumer-authentication purpose controlled by the server.
 
 Proposed output: challenge ID, expiry, and retry-after information. Never return the OTP.
 
@@ -181,7 +214,14 @@ Proposed output: challenge ID, expiry, and retry-after information. Never return
 
 Proposed input: challenge ID, OTP code, and optional device metadata.
 
-Proposed output: access token, `Bearer` token type, access expiry, and minimal account identification. Issue the refresh cookie separately.
+Proposed output is a discriminated response:
+
+| Result | Response | Refresh cookie |
+|---|---|---|
+| `AUTHENTICATED` | Access token, `Bearer` token type, access expiry, minimal account identification | Issued |
+| `REGISTRATION_REQUIRED` | Registration-only credential, its expiry, approved required-field metadata if needed | Not issued |
+
+Do not expose registration state before successful OTP verification. Resolve registration from a durable completed-registration marker, not merely the existence of an identity account or a CUSTOMER role.
 
 - Lock the challenge before inspecting or updating attempts/consumption.
 - Reject expired, consumed, wrong-purpose, or exhausted challenges.
@@ -194,7 +234,42 @@ Proposed output: access token, `Bearer` token type, access expiry, and minimal a
 - Create only the server-selected CUSTOMER role; never accept a role from public login input.
 - Reject blocked/deleted accounts; update phone verification and last-login state through domain methods.
 
-### 5.3 Refresh
+For incomplete consumers, mark mobile verification without marking a successful full login or issuing a session. Repeated OTP verification for an incomplete registration must return the onboarding branch, not bypass profile collection.
+
+### 5.3 Registration completion
+
+Proposed input:
+
+- Registration-only credential.
+- Name, represented consistently with the existing customer first-name/last-name model; finalize whether a last name is mandatory.
+- Date of birth.
+- Only explicitly approved additional required profile details.
+
+No password, email, or email verification is required. Do not make addresses, marketing consent, or other optional data mandatory without an explicit product requirement.
+
+Validation:
+
+- Require a nonblank name and enforce agreed length limits.
+- Require a valid date of birth that is not in the future.
+- Define any minimum-age/business eligibility rule separately; do not invent one.
+- Treat date of birth as a calendar date, not an instant.
+- Reject expired, consumed, or wrong-purpose registration credentials.
+- Prevent duplicate customer profiles for the same account with an approved database uniqueness constraint.
+- Make retries recoverable without creating duplicate profiles, roles, or session families.
+
+Completion order:
+
+1. Validate the registration credential through the identity module's approved API.
+2. Persist required customer profile data in a customer-local transaction.
+3. Ask identity to finalize the verified registration through its approved API.
+4. Identity records registration completion, consumes the registration credential, assigns the CUSTOMER role if necessary, creates the initial session/token, and produces the token result in an identity-local transaction.
+5. Return the access token and issue the refresh cookie only after successful finalization.
+
+The customer controller owns this orchestration; identity never calls customer internals. Do not wrap these writes in a cross-module transaction. Define recovery for a saved profile followed by failed identity finalization: the same pending registration can safely retry, and subsequent OTP verification can resume onboarding until finalization succeeds.
+
+Before implementation, approve the exact completion marker, API contracts, and recovery design. There must be no publicly callable identity operation that accepts an arbitrary client assertion that a profile is complete.
+
+### 5.4 Refresh
 
 - Read the refresh value only from its cookie.
 - Require valid CSRF material.
@@ -202,7 +277,7 @@ Proposed output: access token, `Bearer` token type, access expiry, and minimal a
 - Return generic authentication failures without exposing token-history details.
 - Use `Cache-Control: no-store` for token responses and CSRF bootstrap responses.
 
-### 5.4 Logout
+### 5.5 Logout
 
 - Revoke the entire current session/token family, not only its latest token.
 - Clear the refresh cookie.
@@ -210,7 +285,7 @@ Proposed output: access token, `Bearer` token type, access expiry, and minimal a
 - Do not require a still-valid access token for cookie-based logout.
 - Browser clears its in-memory access token.
 
-### 5.5 Error conventions
+### 5.6 Error conventions
 
 Use the project's established error envelope, with stable error codes and no sensitive details.
 
@@ -308,10 +383,14 @@ Use meaningful domain operations for challenge consumption, login eligibility, t
 
 Expose only intentional immutable contracts:
 
-- `identity/api`: approved operations/identifiers only when another module actually needs them.
+- `identity/api`: limited registration-credential validation and registration-finalization operations for the customer-owned onboarding flow, using immutable results and identifiers.
 - `identity/events`: a past-tense customer-account registration fact, with an approved event name and minimal immutable payload.
 
-The registration event is published only for a newly created customer account, not every login. Customer provisioning is eventually consistent and owned by the customer module through an idempotent persistent event listener. Identity must not depend on customer internals or wait for profile creation before issuing tokens.
+Required profile data belongs to customer, not identity. Customer may depend on the approved identity API and events; identity retains no customer dependency. Update exact allowed dependencies only after approval.
+
+An optional account-created event may support idempotent creation of a pending customer shell, but that shell is not completed registration. Required profile persistence and registration finalization must precede first token issuance. Do not rely solely on asynchronous customer provisioning to satisfy this requirement.
+
+A registration-completed event, if needed, represents successful finalization and is published once for that fact, not on every login. Consumers remain idempotent. Do not introduce events solely to avoid an explicit onboarding contract.
 
 ## 8. Configuration and dependency gate
 
@@ -341,7 +420,9 @@ Validate invalid durations, missing keys, and unsafe production cookie/origin co
 
 Approve:
 
-- Phone OTP as the customer login method.
+- Mobile OTP as the sole consumer authentication method is confirmed.
+- Required registration details are name and date of birth; finalize name representation and any additional necessary fields.
+- Approve the registration-only credential, completion marker, and recoverable customer-to-identity finalization contract.
 - Endpoint names and request/response shapes.
 - Same-site deployment assumptions and allowed origins.
 - Access lifetime of 10 minutes and absolute session lifetime of 14 days.
@@ -358,7 +439,8 @@ Approve:
 
 ### Step 3 — Domain and persistence foundation
 
-- Add account and OTP lifecycle operations.
+- Add account, OTP, and pending-registration lifecycle operations.
+- Add registration-credential persistence and an explicit durable completion marker.
 - Add token-history persistence and session lifecycle operations.
 - Define one locking strategy for refresh, replay, and revocation.
 - Preserve attempt/revocation updates on failure.
@@ -371,13 +453,16 @@ Approve:
 - Apply explicit CORS and bearer-only route policy.
 - Add typed, validated configuration and secret references.
 
-### Step 5 — OTP login vertical slice
+### Step 5 — Mobile OTP and registration vertical slice
 
 - Implement throttled request and verification flows.
 - Integrate delivery without database transactions spanning remote calls.
-- Create/login customer accounts and assign the approved role.
-- Persist the initial session/token history and issue tokens.
-- Publish the approved registration event for new customer accounts.
+- After OTP verification, resolve completed-registration state.
+- For registered consumers, persist a login session and issue tokens directly.
+- For incomplete consumers, issue only a registration credential.
+- Implement required customer profile capture and recoverable identity finalization.
+- Assign the customer role and issue first access/refresh tokens only after successful registration completion.
+- Publish any approved completed-registration event once.
 
 ### Step 6 — Session lifecycle vertical slice
 
@@ -408,6 +493,13 @@ Approve:
 - Concurrent first-login account creation respects phone uniqueness.
 - Blocked/deleted accounts cannot obtain a new session.
 - Delivery failures and normalization errors have defined responses.
+- Password and email verification are never required by the consumer authentication flow.
+- Existing completed consumers receive tokens immediately after valid OTP verification.
+- New/incomplete consumers receive no access/refresh tokens before required profile completion.
+- OTP-verified registration credentials cannot authenticate business requests or change the verified mobile identity.
+- Expired/consumed registration credentials and concurrent completion attempts are handled safely.
+- Duplicate profiles are prevented; profile-save/finalization failures can recover without bypassing required details.
+- Missing name, invalid/future date of birth, and missing approved required fields reject completion.
 
 ### Refresh and revocation
 
@@ -432,7 +524,7 @@ Approve:
 ### Architecture and runtime
 
 - Module verification preserves closed modules and exact dependencies.
-- Customer provisioning remains asynchronous and idempotent.
+- Customer profile ownership is preserved; onboarding uses approved identity contracts with explicit retry/recovery.
 - No cross-module entity/repository access or cross-module atomic writes.
 - Native-image/AOT compatibility is verified for the selected JWT and security integration.
 
@@ -440,7 +532,10 @@ Approve:
 
 Phase 1 identity is complete when:
 
-- Approved OTP login issues a memory-held access token and HttpOnly refresh cookie.
+- Mobile OTP is the only consumer authentication method; no password or email verification is required.
+- Registered consumers receive a memory-held access token and HttpOnly refresh cookie immediately after successful OTP verification.
+- New consumers receive those tokens only after submitting valid name, date of birth, and all approved required registration details.
+- Incomplete registrations are resumable and never mistaken for completed registrations.
 - Cookie-authenticated operations enforce CSRF protection.
 - Refresh rotation and retained-history replay detection work transactionally.
 - Logout semantics and stateless JWT revocation limitations are documented.
