@@ -1,6 +1,6 @@
 @org.springframework.modulith.ApplicationModule(
         allowedDependencies = {
-                "ordering :: events",
+                "order :: events",
                 "inventory :: api",
                 "store :: api"
         }

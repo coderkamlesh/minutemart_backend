@@ -13,7 +13,7 @@ import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.modulith.Modulithic;
 
 @SpringBootApplication
-@Modulithic
+@Modulithic(sharedModules = "shared")
 @RegisterReflectionForBinding({ UUID[].class, String[].class, Long[].class })
 @ImportRuntimeHints(QuickcommerceApplication.NativeHints.class)
 public class QuickcommerceApplication {
