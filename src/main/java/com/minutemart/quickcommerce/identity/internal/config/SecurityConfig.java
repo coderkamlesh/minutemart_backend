@@ -1,5 +1,7 @@
 package com.minutemart.quickcommerce.identity.internal.config;
 
+import com.minutemart.quickcommerce.shared.response.ApiResponse;
+import com.minutemart.quickcommerce.shared.response.CommonErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,6 +24,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(SecurityProperties.class)
@@ -35,7 +38,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http,
             SecurityProperties properties,
             CorsConfigurationSource corsConfigurationSource,
-            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+            JwtAuthenticationConverter jwtAuthenticationConverter,
+            JsonMapper jsonMapper) throws Exception {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -45,15 +49,19 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .addFilterBefore(
-                        new CookieAuthOriginFilter(Set.copyOf(properties.allowedOrigins())),
+                        new CookieAuthOriginFilter(Set.copyOf(properties.allowedOrigins()), jsonMapper),
                         UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, exception) ->
-                                writeError(response, 401, "UNAUTHORIZED"))
+                                writeError(response, 401, CommonErrorCode.UNAUTHORIZED, jsonMapper))
                         .accessDeniedHandler((request, response, exception) ->
-                                writeError(response, 403, "FORBIDDEN")))
+                                writeError(response, 403, CommonErrorCode.FORBIDDEN, jsonMapper)))
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                        .authenticationEntryPoint((request, response, exception) ->
+                                writeError(response, 401, CommonErrorCode.UNAUTHORIZED, jsonMapper))
+                        .accessDeniedHandler((request, response, exception) ->
+                                writeError(response, 403, CommonErrorCode.FORBIDDEN, jsonMapper)))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/identity/auth/otp/request",
@@ -79,20 +87,23 @@ public class SecurityConfig {
         return source;
     }
 
-    private static void writeError(HttpServletResponse response, int status, String code) throws IOException {
+    private static void writeError(HttpServletResponse response, int status,
+            CommonErrorCode code, JsonMapper jsonMapper) throws IOException {
         response.setStatus(status);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         response.setHeader("Cache-Control", "no-store");
-        response.getWriter().write("{\"code\":\"" + code + "\"}");
+        response.getWriter().write(jsonMapper.writeValueAsString(ApiResponse.failure(code)));
     }
 
     private static final class CookieAuthOriginFilter extends OncePerRequestFilter {
 
         private final Set<String> allowedOrigins;
+        private final JsonMapper jsonMapper;
 
-        private CookieAuthOriginFilter(Set<String> allowedOrigins) {
+        private CookieAuthOriginFilter(Set<String> allowedOrigins, JsonMapper jsonMapper) {
             this.allowedOrigins = allowedOrigins;
+            this.jsonMapper = jsonMapper;
         }
 
         @Override
@@ -102,7 +113,7 @@ public class SecurityConfig {
                     && COOKIE_AUTH_PATHS.contains(request.getRequestURI())) {
                 String origin = request.getHeader(HttpHeaders.ORIGIN);
                 if (origin == null || !allowedOrigins.contains(origin)) {
-                    writeError(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN");
+                    writeError(response, HttpServletResponse.SC_FORBIDDEN, CommonErrorCode.FORBIDDEN, jsonMapper);
                     return;
                 }
             }

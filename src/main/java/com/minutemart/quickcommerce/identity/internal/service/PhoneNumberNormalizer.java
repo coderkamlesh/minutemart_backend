@@ -1,5 +1,6 @@
 package com.minutemart.quickcommerce.identity.internal.service;
 
+import com.minutemart.quickcommerce.identity.internal.enums.IdentityErrorCode;
 import com.minutemart.quickcommerce.shared.exception.BusinessException;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
@@ -32,7 +33,6 @@ public class PhoneNumberNormalizer {
     private static BusinessException invalidPhone() {
         return new BusinessException(
                 HttpStatus.BAD_REQUEST,
-                "INVALID_PHONE_NUMBER",
-                "Please provide a valid Indian mobile number.");
+                IdentityErrorCode.INVALID_PHONE_NUMBER);
     }
 }

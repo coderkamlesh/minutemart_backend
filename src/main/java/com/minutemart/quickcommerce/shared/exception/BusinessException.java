@@ -1,14 +1,15 @@
 package com.minutemart.quickcommerce.shared.exception;
 
+import com.minutemart.quickcommerce.shared.response.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public class BusinessException extends RuntimeException {
 
     private final HttpStatus status;
-    private final String code;
+    private final ErrorCode code;
 
-    public BusinessException(HttpStatus status, String code, String message) {
-        super(message);
+    public BusinessException(HttpStatus status, ErrorCode code) {
+        super(code.message());
         this.status = status;
         this.code = code;
     }
@@ -17,7 +18,7 @@ public class BusinessException extends RuntimeException {
         return status;
     }
 
-    public String getCode() {
+    public ErrorCode getCode() {
         return code;
     }
 }
