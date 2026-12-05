@@ -5,6 +5,7 @@ import com.minutemart.quickcommerce.identity.internal.config.JwtProperties;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -13,15 +14,11 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class AccessTokenService {
 
     private final JwtEncoder jwtEncoder;
     private final JwtProperties jwtProperties;
-
-    public AccessTokenService(JwtEncoder jwtEncoder, JwtProperties jwtProperties) {
-        this.jwtEncoder = jwtEncoder;
-        this.jwtProperties = jwtProperties;
-    }
 
     public String issue(UUID accountId, UUID sessionId, List<RoleName> roles, Instant now) {
         Instant expiresAt = now.plus(jwtProperties.accessTokenTtl());

@@ -2,18 +2,16 @@ package com.minutemart.quickcommerce.identity.internal.service;
 
 import com.minutemart.quickcommerce.identity.internal.repository.OtpChallengeRepository;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@RequiredArgsConstructor
 public class OtpAttemptRecorder {
 
     private final OtpChallengeRepository otpChallengeRepository;
-
-    public OtpAttemptRecorder(OtpChallengeRepository otpChallengeRepository) {
-        this.otpChallengeRepository = otpChallengeRepository;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailedAttempt(UUID challengeId) {

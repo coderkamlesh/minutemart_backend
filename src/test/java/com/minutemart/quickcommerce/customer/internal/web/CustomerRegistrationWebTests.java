@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.minutemart.quickcommerce.customer.internal.entity.Customer;
 import com.minutemart.quickcommerce.customer.internal.service.CustomerRegistrationService;
 import com.minutemart.quickcommerce.identity.api.IssuedSessionResult;
+import com.minutemart.quickcommerce.identity.internal.config.JwtAuthenticationConfig;
 import com.minutemart.quickcommerce.identity.internal.config.JwtConfig;
 import com.minutemart.quickcommerce.identity.internal.config.SecurityConfig;
 import com.minutemart.quickcommerce.shared.exception.GlobalExceptionHandler;
@@ -32,7 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 @WebMvcTest(controllers = CustomerRegistrationController.class)
-@Import({SecurityConfig.class, JwtConfig.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, JwtConfig.class, JwtAuthenticationConfig.class, GlobalExceptionHandler.class})
 @ActiveProfiles("dev")
 class CustomerRegistrationWebTests {
 

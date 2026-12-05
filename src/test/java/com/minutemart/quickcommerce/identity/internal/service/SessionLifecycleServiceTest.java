@@ -56,6 +56,7 @@ class SessionLifecycleServiceTest {
     private TokenCryptoService tokenCryptoService;
     private JwtDecoder jwtDecoder;
     private SessionLifecycleService sessionLifecycleService;
+    private SessionRevocationService sessionRevocationService;
 
     @BeforeEach
     void setUp() {
@@ -85,11 +86,17 @@ class SessionLifecycleServiceTest {
                 sessionRepository,
                 refreshTokenRepository,
                 accountRepository,
-                accountRoleRepository,
+                new AccountRoleService(accountRoleRepository),
                 tokenCryptoService,
                 accessTokenService,
                 refreshCookieFactory,
                 passThroughTransactionTemplate());
+
+        sessionRevocationService = new SessionRevocationService(
+                sessionRepository,
+                refreshTokenRepository,
+                tokenCryptoService,
+                refreshCookieFactory);
     }
 
     @Test
@@ -190,7 +197,7 @@ class SessionLifecycleServiceTest {
         when(refreshTokenRepository.findSessionIdByTokenHash(tokenHash)).thenReturn(Optional.of(sessionId));
         when(sessionRepository.findByIdForUpdate(sessionId)).thenReturn(Optional.of(session));
 
-        String clearCookie = sessionLifecycleService.logout(rawToken);
+        String clearCookie = sessionRevocationService.logout(rawToken);
 
         assertThat(session.isRevoked()).isTrue();
         assertThat(session.getRevocationReason()).isEqualTo(RevocationReason.LOGOUT.name());
@@ -205,7 +212,7 @@ class SessionLifecycleServiceTest {
         Session s2 = new Session(accountId, "h2", "d2", "127.0.0.1", now.plusSeconds(3600), now);
         when(sessionRepository.findActiveByAccountIdForUpdate(accountId)).thenReturn(List.of(s1, s2));
 
-        sessionLifecycleService.logoutAll(accountId);
+        sessionRevocationService.logoutAll(accountId);
 
         assertThat(s1.isRevoked()).isTrue();
         assertThat(s1.getRevocationReason()).isEqualTo(RevocationReason.LOGOUT_ALL.name());

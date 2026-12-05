@@ -5,6 +5,7 @@ import com.minutemart.quickcommerce.identity.internal.repository.RegistrationTok
 import com.minutemart.quickcommerce.identity.internal.repository.SessionRepository;
 import java.time.Duration;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class SessionCleanupService {
 
     private static final Logger log = LoggerFactory.getLogger(SessionCleanupService.class);
@@ -21,15 +23,6 @@ public class SessionCleanupService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final SessionRepository sessionRepository;
     private final RegistrationTokenRepository registrationTokenRepository;
-
-    public SessionCleanupService(
-            RefreshTokenRepository refreshTokenRepository,
-            SessionRepository sessionRepository,
-            RegistrationTokenRepository registrationTokenRepository) {
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.sessionRepository = sessionRepository;
-        this.registrationTokenRepository = registrationTokenRepository;
-    }
 
     @Scheduled(cron = "0 0 3 * * *")
     @Transactional

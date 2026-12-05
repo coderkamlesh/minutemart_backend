@@ -14,11 +14,13 @@ import com.minutemart.quickcommerce.identity.internal.repository.AccountRoleRepo
 import com.minutemart.quickcommerce.identity.internal.repository.RegistrationTokenRepository;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class ConsumerOnboardingService implements ConsumerOnboardingApi {
 
     private final RegistrationTokenRepository registrationTokenRepository;
@@ -27,21 +29,6 @@ public class ConsumerOnboardingService implements ConsumerOnboardingApi {
     private final TokenCryptoService tokenCryptoService;
     private final SessionIssuanceService sessionIssuanceService;
     private final ApplicationEventPublisher eventPublisher;
-
-    public ConsumerOnboardingService(
-            RegistrationTokenRepository registrationTokenRepository,
-            AccountRepository accountRepository,
-            AccountRoleRepository accountRoleRepository,
-            TokenCryptoService tokenCryptoService,
-            SessionIssuanceService sessionIssuanceService,
-            ApplicationEventPublisher eventPublisher) {
-        this.registrationTokenRepository = registrationTokenRepository;
-        this.accountRepository = accountRepository;
-        this.accountRoleRepository = accountRoleRepository;
-        this.tokenCryptoService = tokenCryptoService;
-        this.sessionIssuanceService = sessionIssuanceService;
-        this.eventPublisher = eventPublisher;
-    }
 
     @Override
     @Transactional(readOnly = true)

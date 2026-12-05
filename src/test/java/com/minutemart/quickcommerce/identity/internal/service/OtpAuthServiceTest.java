@@ -51,6 +51,7 @@ class OtpAuthServiceTest {
     private RegistrationTokenRepository registrationTokenRepository;
     private AccountProvisioningService accountProvisioningService;
     private SessionIssuanceService sessionIssuanceService;
+    private OtpRequestService otpRequestService;
     private OtpAuthService otpAuthService;
 
     @BeforeEach
@@ -71,14 +72,21 @@ class OtpAuthServiceTest {
         accountProvisioningService = mock(AccountProvisioningService.class);
         sessionIssuanceService = mock(SessionIssuanceService.class);
 
-        otpAuthService = new OtpAuthService(
+        otpRequestService = new OtpRequestService(
                 new PhoneNumberNormalizer(),
                 tokenCryptoService,
                 otpSender,
                 otpProperties,
                 otpChallengeRepository,
+                new OtpRateLimiter(otpChallengeRepository, otpProperties),
+                passThroughTransactionTemplate());
+
+        otpAuthService = new OtpAuthService(
+                tokenCryptoService,
+                otpProperties,
+                otpChallengeRepository,
                 accountRepository,
-                accountRoleRepository,
+                new AccountRoleService(accountRoleRepository),
                 registrationTokenRepository,
                 accountProvisioningService,
                 sessionIssuanceService,
@@ -98,7 +106,7 @@ class OtpAuthServiceTest {
             return challenge;
         });
 
-        OtpAuthService.OtpRequestResult result = otpAuthService.requestOtp("98765 43210");
+        OtpRequestService.OtpRequestResult result = otpRequestService.requestOtp("98765 43210");
 
         assertThat(result.challengeId()).isEqualTo(challengeId);
         assertThat(result.retryAfterSeconds()).isEqualTo(60L);
@@ -116,7 +124,7 @@ class OtpAuthServiceTest {
         when(otpChallengeRepository.findTopByDestinationAndPurposeOrderByCreatedAtDesc("+919876543210", "CONSUMER_AUTH"))
                 .thenReturn(Optional.of(recent));
 
-        assertThatThrownBy(() -> otpAuthService.requestOtp("+919876543210"))
+        assertThatThrownBy(() -> otpRequestService.requestOtp("+919876543210"))
                 .isInstanceOf(RateLimitExceededException.class)
                 .satisfies(ex -> {
                     RateLimitExceededException rateLimit = (RateLimitExceededException) ex;
@@ -141,7 +149,7 @@ class OtpAuthServiceTest {
         });
         doThrow(new RuntimeException("SMS gateway down")).when(otpSender).send(eq("+919876543210"), any());
 
-        assertThatThrownBy(() -> otpAuthService.requestOtp("+919876543210"))
+        assertThatThrownBy(() -> otpRequestService.requestOtp("+919876543210"))
                 .isInstanceOf(IdentityException.class)
                 .satisfies(ex -> assertThat(((IdentityException) ex).getStatus()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
 

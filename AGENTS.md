@@ -9,7 +9,16 @@
 - Use pragmatic layers inside `internal/`: `web`, `service`, `entity`, `repository`, `dto`, `enums`, `exception`, `listener`, `config`.
 - Keep module-internal enums in `internal/enums/`, not in entity packages. Enums exposed through approved API or event contracts must stay within their corresponding named interface.
 - Keep business rules in the owning module; encapsulate nontrivial invariants and state transitions in meaningful domain methods.
-- Use narrow Java visibility, constructor injection and immutable DTOs. Avoid unnecessary interfaces, mappers and forced Clean Architecture or CQRS.
+- Use narrow Java visibility, constructor injection (prefer Lombok `@RequiredArgsConstructor`, with `AccessLevel.PACKAGE` on package-private types; keep explicit constructors when deriving fields, using `@Qualifier`/`@Lazy`, or enforcing domain invariants) and immutable `record` DTOs. Avoid unnecessary interfaces, mappers and forced Clean Architecture or CQRS.
+- Use Lombok `@Builder` selectively: apply it to large `record` DTOs/commands (5+ fields or multiple optional/same-type fields), skip it on small records (2–4 fields) to preserve compile-time safety, and never put class-level `@Builder` on JPA entities (if an entity ever needs a builder, annotate only an explicit validating constructor or static factory method).
+
+## Low-Level Design and SOLID
+- **SRP (Strict):** Keep each class and method focused on one cohesive responsibility and one reason to change. For new or directly modified code, extract distinct business logic, policies, or reused helpers into focused types; small configuration glue may stay in its configuration class, and unrelated legacy code should not be refactored unrequested.
+- **LSP (Strict):** Subtypes and implementations must honor their contract's preconditions, postconditions, and invariants; never throw `UnsupportedOperationException`, return dummy nulls, or break caller expectations.
+- **ISP (Strict):** Keep interfaces and module `api/` contracts small and client-focused; never force callers or implementations to depend on unused methods.
+- **OCP (Pragmatic):** Introduce extension points (strategies, polymorphism, hooks) only when multiple concrete variants exist or a known variation point is required—never speculatively for a single use case.
+- **DIP (Boundary-focused):** Invert dependencies behind domain-owned abstractions only at real boundaries (module `api/` contracts, external gateways/SDKs, pluggable policies); never wrap Spring Data repositories or ordinary internal services in 1:1 `Interface`/`Impl` or port-adapter boilerplate.
+- When a design trade-off conflicts with simplicity or these architecture rules, explain the trade-off and wait for confirmation before applying it.
 
 ## Spring Modulith Boundaries
 - Keep business modules CLOSED; declare explicit `@ApplicationModule(allowedDependencies = {...})`, using `{}` when no business dependencies are needed.

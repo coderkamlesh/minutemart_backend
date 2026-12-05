@@ -1,20 +1,22 @@
 package com.minutemart.quickcommerce.identity.internal.web;
 
 import com.minutemart.quickcommerce.identity.api.IssuedSessionResult;
-import com.minutemart.quickcommerce.identity.internal.config.SecurityProperties;
 import com.minutemart.quickcommerce.identity.internal.dto.AccessTokenResponse;
 import com.minutemart.quickcommerce.identity.internal.dto.OtpRequestPayload;
 import com.minutemart.quickcommerce.identity.internal.dto.OtpRequestResponse;
 import com.minutemart.quickcommerce.identity.internal.dto.OtpVerifyPayload;
 import com.minutemart.quickcommerce.identity.internal.dto.OtpVerifyResponse;
-import com.minutemart.quickcommerce.identity.internal.exception.IdentityException;
 import com.minutemart.quickcommerce.identity.internal.service.OtpAuthService;
+import com.minutemart.quickcommerce.identity.internal.service.OtpRequestService;
 import com.minutemart.quickcommerce.identity.internal.service.SessionLifecycleService;
+import com.minutemart.quickcommerce.identity.internal.service.SessionRevocationService;
 import com.minutemart.quickcommerce.shared.response.ApiResponse;
-import jakarta.servlet.http.Cookie;
+import com.minutemart.quickcommerce.shared.web.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,27 +30,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/identity/auth")
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class AuthController {
 
+    private final OtpRequestService otpRequestService;
     private final OtpAuthService otpAuthService;
     private final SessionLifecycleService sessionLifecycleService;
+    private final SessionRevocationService sessionRevocationService;
     private final RefreshCookieFactory refreshCookieFactory;
-    private final String refreshCookieName;
-
-    AuthController(
-            OtpAuthService otpAuthService,
-            SessionLifecycleService sessionLifecycleService,
-            RefreshCookieFactory refreshCookieFactory,
-            SecurityProperties securityProperties) {
-        this.otpAuthService = otpAuthService;
-        this.sessionLifecycleService = sessionLifecycleService;
-        this.refreshCookieFactory = refreshCookieFactory;
-        this.refreshCookieName = securityProperties.refreshCookie().name();
-    }
+    private final RefreshCookieReader refreshCookieReader;
 
     @PostMapping("/otp/request")
     ResponseEntity<ApiResponse<OtpRequestResponse>> requestOtp(@Valid @RequestBody OtpRequestPayload request) {
-        OtpAuthService.OtpRequestResult result = otpAuthService.requestOtp(request.mobileNumber());
+        OtpRequestService.OtpRequestResult result = otpRequestService.requestOtp(request.mobileNumber());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(new OtpRequestResponse(
@@ -65,7 +59,7 @@ class AuthController {
                 request.challengeId(),
                 request.otp(),
                 request.deviceId(),
-                extractClientIp(httpRequest));
+                ClientIpResolver.resolve(httpRequest));
 
         if (result instanceof OtpAuthService.OtpVerifyResult.Authenticated authenticated) {
             IssuedSessionResult session = authenticated.session();
@@ -86,7 +80,7 @@ class AuthController {
 
     @PostMapping("/refresh")
     ResponseEntity<ApiResponse<AccessTokenResponse>> refresh(HttpServletRequest httpRequest) {
-        String rawRefreshToken = extractRefreshCookie(httpRequest);
+        String rawRefreshToken = refreshCookieReader.read(httpRequest);
         IssuedSessionResult session = sessionLifecycleService.refresh(rawRefreshToken);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
@@ -96,8 +90,8 @@ class AuthController {
 
     @PostMapping("/logout")
     ResponseEntity<ApiResponse<Void>> logout(HttpServletRequest httpRequest) {
-        String rawRefreshToken = extractRefreshCookie(httpRequest);
-        String clearCookieHeader = sessionLifecycleService.logout(rawRefreshToken);
+        String rawRefreshToken = refreshCookieReader.read(httpRequest);
+        String clearCookieHeader = sessionRevocationService.logout(rawRefreshToken);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.SET_COOKIE, clearCookieHeader)
@@ -106,43 +100,11 @@ class AuthController {
 
     @PostMapping("/logout-all")
     ResponseEntity<ApiResponse<Void>> logoutAll(@AuthenticationPrincipal Jwt jwt) {
-        UUID accountId = parseAccountId(jwt);
-        sessionLifecycleService.logoutAll(accountId);
+        UUID accountId = AccessTokenSubject.accountId(jwt);
+        sessionRevocationService.logoutAll(accountId);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.SET_COOKIE, refreshCookieFactory.clear().toString())
                 .body(ApiResponse.success("Logged out from all sessions successfully."));
-    }
-
-    private String extractRefreshCookie(HttpServletRequest request) {
-        Cookie[] cookies = request.getCookies();
-        if (cookies == null) {
-            return null;
-        }
-        for (Cookie cookie : cookies) {
-            if (refreshCookieName.equals(cookie.getName())) {
-                return cookie.getValue();
-            }
-        }
-        return null;
-    }
-
-    private static UUID parseAccountId(Jwt jwt) {
-        if (jwt == null || jwt.getSubject() == null) {
-            throw IdentityException.invalidRefreshToken();
-        }
-        try {
-            return UUID.fromString(jwt.getSubject());
-        } catch (IllegalArgumentException ex) {
-            throw IdentityException.invalidRefreshToken();
-        }
-    }
-
-    private static String extractClientIp(HttpServletRequest request) {
-        String remoteAddr = request.getRemoteAddr();
-        if (remoteAddr == null || remoteAddr.isBlank()) {
-            return null;
-        }
-        return remoteAddr.length() <= 45 ? remoteAddr : remoteAddr.substring(0, 45);
     }
 }

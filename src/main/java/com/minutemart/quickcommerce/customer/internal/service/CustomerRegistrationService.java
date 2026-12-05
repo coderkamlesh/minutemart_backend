@@ -9,25 +9,18 @@ import com.minutemart.quickcommerce.identity.api.PendingRegistrationInfo;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@RequiredArgsConstructor
 public class CustomerRegistrationService {
 
     private final ConsumerOnboardingApi consumerOnboardingApi;
     private final CustomerRepository customerRepository;
     private final TransactionTemplate transactionTemplate;
-
-    public CustomerRegistrationService(
-            ConsumerOnboardingApi consumerOnboardingApi,
-            CustomerRepository customerRepository,
-            TransactionTemplate transactionTemplate) {
-        this.consumerOnboardingApi = consumerOnboardingApi;
-        this.customerRepository = customerRepository;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     public RegistrationCompletionResult completeRegistration(
             CompleteRegistrationRequest request, String ipAddress) {

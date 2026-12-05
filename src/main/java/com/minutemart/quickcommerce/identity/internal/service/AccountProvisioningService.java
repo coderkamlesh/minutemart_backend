@@ -3,19 +3,18 @@ package com.minutemart.quickcommerce.identity.internal.service;
 import com.minutemart.quickcommerce.identity.internal.entity.Account;
 import com.minutemart.quickcommerce.identity.internal.repository.AccountRepository;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class AccountProvisioningService {
 
     private final AccountRepository accountRepository;
-
-    AccountProvisioningService(AccountRepository accountRepository) {
-        this.accountRepository = accountRepository;
-    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     UUID createIfAbsent(String normalizedPhoneNumber) {

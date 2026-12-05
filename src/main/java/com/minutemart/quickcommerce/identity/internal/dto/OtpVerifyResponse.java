@@ -4,7 +4,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.minutemart.quickcommerce.identity.api.IssuedSessionResult;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.Builder;
 
+@Builder
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record OtpVerifyResponse(
         String status,
@@ -16,24 +18,20 @@ public record OtpVerifyResponse(
         Instant registrationTokenExpiresAt) {
 
     public static OtpVerifyResponse authenticated(IssuedSessionResult session) {
-        return new OtpVerifyResponse(
-                "AUTHENTICATED",
-                session.accessToken(),
-                "Bearer",
-                session.expiresInSeconds(),
-                session.accountId(),
-                null,
-                null);
+        return OtpVerifyResponse.builder()
+                .status("AUTHENTICATED")
+                .accessToken(session.accessToken())
+                .tokenType("Bearer")
+                .expiresInSeconds(session.expiresInSeconds())
+                .accountId(session.accountId())
+                .build();
     }
 
     public static OtpVerifyResponse registrationRequired(String registrationToken, Instant expiresAt) {
-        return new OtpVerifyResponse(
-                "REGISTRATION_REQUIRED",
-                null,
-                null,
-                null,
-                null,
-                registrationToken,
-                expiresAt);
+        return OtpVerifyResponse.builder()
+                .status("REGISTRATION_REQUIRED")
+                .registrationToken(registrationToken)
+                .registrationTokenExpiresAt(expiresAt)
+                .build();
     }
 }

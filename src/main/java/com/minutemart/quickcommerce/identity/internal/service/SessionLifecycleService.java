@@ -3,13 +3,11 @@ package com.minutemart.quickcommerce.identity.internal.service;
 import com.minutemart.quickcommerce.identity.api.IssuedSessionResult;
 import com.minutemart.quickcommerce.identity.api.RoleName;
 import com.minutemart.quickcommerce.identity.internal.entity.Account;
-import com.minutemart.quickcommerce.identity.internal.entity.AccountRole;
 import com.minutemart.quickcommerce.identity.internal.entity.RefreshToken;
 import com.minutemart.quickcommerce.identity.internal.entity.Session;
 import com.minutemart.quickcommerce.identity.internal.enums.RevocationReason;
 import com.minutemart.quickcommerce.identity.internal.exception.IdentityException;
 import com.minutemart.quickcommerce.identity.internal.repository.AccountRepository;
-import com.minutemart.quickcommerce.identity.internal.repository.AccountRoleRepository;
 import com.minutemart.quickcommerce.identity.internal.repository.RefreshTokenRepository;
 import com.minutemart.quickcommerce.identity.internal.repository.SessionRepository;
 import com.minutemart.quickcommerce.identity.internal.web.RefreshCookieFactory;
@@ -18,13 +16,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@RequiredArgsConstructor
 public class SessionLifecycleService {
 
     private static final Logger log = LoggerFactory.getLogger(SessionLifecycleService.class);
@@ -32,30 +31,11 @@ public class SessionLifecycleService {
     private final SessionRepository sessionRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final AccountRepository accountRepository;
-    private final AccountRoleRepository accountRoleRepository;
+    private final AccountRoleService accountRoleService;
     private final TokenCryptoService tokenCryptoService;
     private final AccessTokenService accessTokenService;
     private final RefreshCookieFactory refreshCookieFactory;
     private final TransactionTemplate transactionTemplate;
-
-    public SessionLifecycleService(
-            SessionRepository sessionRepository,
-            RefreshTokenRepository refreshTokenRepository,
-            AccountRepository accountRepository,
-            AccountRoleRepository accountRoleRepository,
-            TokenCryptoService tokenCryptoService,
-            AccessTokenService accessTokenService,
-            RefreshCookieFactory refreshCookieFactory,
-            TransactionTemplate transactionTemplate) {
-        this.sessionRepository = sessionRepository;
-        this.refreshTokenRepository = refreshTokenRepository;
-        this.accountRepository = accountRepository;
-        this.accountRoleRepository = accountRoleRepository;
-        this.tokenCryptoService = tokenCryptoService;
-        this.accessTokenService = accessTokenService;
-        this.refreshCookieFactory = refreshCookieFactory;
-        this.transactionTemplate = transactionTemplate;
-    }
 
     public IssuedSessionResult refresh(String rawRefreshToken) {
         if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
@@ -117,10 +97,7 @@ public class SessionLifecycleService {
             presentedToken.markConsumed(now, successor.getId());
             session.rotateRefreshTokenHash(newTokenHash);
 
-            List<RoleName> roles = accountRoleRepository.findAllByAccountId(account.getId())
-                    .stream()
-                    .map(AccountRole::getRole)
-                    .toList();
+            List<RoleName> roles = accountRoleService.findRoles(account.getId());
             if (roles.isEmpty()) {
                 roles = List.of(RoleName.CUSTOMER);
             }
@@ -139,26 +116,6 @@ public class SessionLifecycleService {
             return rotated.session();
         }
         throw IdentityException.invalidRefreshToken();
-    }
-
-    @Transactional
-    public String logout(String rawRefreshToken) {
-        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
-            String tokenHash = tokenCryptoService.hashOpaqueToken(rawRefreshToken);
-            refreshTokenRepository.findSessionIdByTokenHash(tokenHash)
-                    .flatMap(sessionRepository::findByIdForUpdate)
-                    .ifPresent(session -> session.revoke(Instant.now(), RevocationReason.LOGOUT.name()));
-        }
-        return refreshCookieFactory.clear().toString();
-    }
-
-    @Transactional
-    public void logoutAll(UUID accountId) {
-        Instant now = Instant.now();
-        List<Session> activeSessions = sessionRepository.findActiveByAccountIdForUpdate(accountId);
-        for (Session session : activeSessions) {
-            session.revoke(now, RevocationReason.LOGOUT_ALL.name());
-        }
     }
 
     private sealed interface RefreshOutcome {

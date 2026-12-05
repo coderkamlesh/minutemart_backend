@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.minutemart.quickcommerce.identity.api.IssuedSessionResult;
 import com.minutemart.quickcommerce.identity.api.RoleName;
+import com.minutemart.quickcommerce.identity.internal.config.JwtAuthenticationConfig;
 import com.minutemart.quickcommerce.identity.internal.config.JwtConfig;
 import com.minutemart.quickcommerce.identity.internal.config.SecurityConfig;
 import com.minutemart.quickcommerce.identity.internal.enums.IdentityErrorCode;
@@ -20,7 +21,9 @@ import com.minutemart.quickcommerce.identity.internal.exception.IdentityExceptio
 import com.minutemart.quickcommerce.identity.internal.exception.RateLimitExceededException;
 import com.minutemart.quickcommerce.identity.internal.service.AccessTokenService;
 import com.minutemart.quickcommerce.identity.internal.service.OtpAuthService;
+import com.minutemart.quickcommerce.identity.internal.service.OtpRequestService;
 import com.minutemart.quickcommerce.identity.internal.service.SessionLifecycleService;
+import com.minutemart.quickcommerce.identity.internal.service.SessionRevocationService;
 import com.minutemart.quickcommerce.shared.exception.GlobalExceptionHandler;
 import jakarta.servlet.http.Cookie;
 import java.time.Instant;
@@ -40,7 +43,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import({
         SecurityConfig.class,
         JwtConfig.class,
+        JwtAuthenticationConfig.class,
         RefreshCookieFactory.class,
+        RefreshCookieReader.class,
         AccessTokenService.class,
         GlobalExceptionHandler.class,
         IdentityExceptionHandler.class
@@ -57,17 +62,23 @@ class AuthWebSecurityTests {
     private AccessTokenService accessTokenService;
 
     @MockitoBean
+    private OtpRequestService otpRequestService;
+
+    @MockitoBean
     private OtpAuthService otpAuthService;
 
     @MockitoBean
     private SessionLifecycleService sessionLifecycleService;
 
+    @MockitoBean
+    private SessionRevocationService sessionRevocationService;
+
     @Test
     void requestOtpReturns202WithNoStoreCacheControl() throws Exception {
         UUID challengeId = UUID.randomUUID();
         Instant expiresAt = Instant.now().plusSeconds(300);
-        when(otpAuthService.requestOtp("+919876543210"))
-                .thenReturn(new OtpAuthService.OtpRequestResult(challengeId, expiresAt, 60));
+        when(otpRequestService.requestOtp("+919876543210"))
+                .thenReturn(new OtpRequestService.OtpRequestResult(challengeId, expiresAt, 60));
 
         mockMvc.perform(post("/api/v1/identity/auth/otp/request")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -83,7 +94,7 @@ class AuthWebSecurityTests {
 
     @Test
     void requestOtpReturns429WithRetryAfterHeader() throws Exception {
-        when(otpAuthService.requestOtp("+919876543210"))
+        when(otpRequestService.requestOtp("+919876543210"))
                 .thenThrow(new RateLimitExceededException(IdentityErrorCode.OTP_COOLDOWN_ACTIVE, 42));
 
         mockMvc.perform(post("/api/v1/identity/auth/otp/request")
@@ -127,7 +138,7 @@ class AuthWebSecurityTests {
 
     @Test
     void unexpectedFailureDoesNotExposeExceptionMessage() throws Exception {
-        when(otpAuthService.requestOtp("+919876543210"))
+        when(otpRequestService.requestOtp("+919876543210"))
                 .thenThrow(new IllegalStateException("Sensitive internal details"));
 
         mockMvc.perform(post("/api/v1/identity/auth/otp/request")
@@ -225,7 +236,7 @@ class AuthWebSecurityTests {
 
     @Test
     void logoutEnforcesOriginAndClearsCookie() throws Exception {
-        when(sessionLifecycleService.logout("oldtoken"))
+        when(sessionRevocationService.logout("oldtoken"))
                 .thenReturn("mm_refresh=; Path=/api/v1/identity/auth; Max-Age=0; HttpOnly; SameSite=Lax");
 
         mockMvc.perform(post("/api/v1/identity/auth/logout"))
@@ -260,6 +271,6 @@ class AuthWebSecurityTests {
                 .andExpect(jsonPath("$.message").value("Logged out from all sessions successfully."))
                 .andExpect(header().string(HttpHeaders.SET_COOKIE, containsString("Max-Age=0")));
 
-        verify(sessionLifecycleService).logoutAll(accountId);
+        verify(sessionRevocationService).logoutAll(accountId);
     }
 }
