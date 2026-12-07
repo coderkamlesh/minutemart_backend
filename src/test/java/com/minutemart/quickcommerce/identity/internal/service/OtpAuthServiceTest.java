@@ -73,7 +73,6 @@ class OtpAuthServiceTest {
         sessionIssuanceService = mock(SessionIssuanceService.class);
 
         otpRequestService = new OtpRequestService(
-                new PhoneNumberNormalizer(),
                 tokenCryptoService,
                 otpSender,
                 otpProperties,
@@ -94,11 +93,11 @@ class OtpAuthServiceTest {
     }
 
     @Test
-    void requestOtpNormalizesPhoneSavesChallengeAndSendsOtp() {
+    void requestOtpSavesChallengeAndSendsOtp() {
         UUID challengeId = UUID.randomUUID();
-        when(otpChallengeRepository.findTopByDestinationAndPurposeOrderByCreatedAtDesc("+919876543210", "CONSUMER_AUTH"))
+        when(otpChallengeRepository.findTopByDestinationAndPurposeOrderByCreatedAtDesc("9876543210", "CONSUMER_AUTH"))
                 .thenReturn(Optional.empty());
-        when(otpChallengeRepository.countByDestinationAndPurposeAndCreatedAtAfter(eq("+919876543210"), eq("CONSUMER_AUTH"), any()))
+        when(otpChallengeRepository.countByDestinationAndPurposeAndCreatedAtAfter(eq("9876543210"), eq("CONSUMER_AUTH"), any()))
                 .thenReturn(0L);
         when(otpChallengeRepository.save(any(OtpChallenge.class))).thenAnswer(inv -> {
             OtpChallenge challenge = inv.getArgument(0);
@@ -106,12 +105,12 @@ class OtpAuthServiceTest {
             return challenge;
         });
 
-        OtpRequestService.OtpRequestResult result = otpRequestService.requestOtp("98765 43210");
+        OtpRequestService.OtpRequestResult result = otpRequestService.requestOtp("9876543210");
 
         assertThat(result.challengeId()).isEqualTo(challengeId);
         assertThat(result.retryAfterSeconds()).isEqualTo(60L);
         ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
-        verify(otpSender).send(eq("+919876543210"), codeCaptor.capture());
+        verify(otpSender).send(eq("9876543210"), codeCaptor.capture());
         assertThat(codeCaptor.getValue()).matches("\\d{6}");
     }
 

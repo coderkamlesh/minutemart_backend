@@ -14,7 +14,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
-    locations: classpath:db/migration
+    locations: classpath:db/migration,classpath:db/seed
 
 identity:
   security:
@@ -25,7 +25,17 @@ identity:
     secret: ${JWT_SECRET:dev-only-jwt-signing-secret-change-in-prod-32bytes!}
   otp:
     sender: mock
+    log-otp: true
     hmac-secret: ${OTP_HMAC_SECRET:dev-only-otp-hmac-secret-change-in-prod-32bytes!!}
+    fixed-otps:
+      "9999999999": "999999"
+      "9999999998": "888888"
+      "9999999997": "777777"
+      "9999999996": "666666"
+      "9999999995": "555555"
+      "9999999994": "444444"
+      "9999999993": "333333"
+      "9999999992": "222222"
 
 management:
   endpoints:
@@ -37,4 +47,3 @@ management:
       probes:
         enabled: true
       show-details: when-authorized
-

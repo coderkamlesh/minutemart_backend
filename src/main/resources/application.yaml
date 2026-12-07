@@ -36,6 +36,7 @@ identity:
     max-attempts: 5
     resend-cooldown: 60s
     max-requests-per-hour: 5
+    max-requests-per-ip-per-hour: 20
     registration-token-ttl: 10m
     hmac-secret: ${OTP_HMAC_SECRET:}
 

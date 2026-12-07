@@ -21,7 +21,7 @@ class OtpRateLimiter {
     private final OtpChallengeRepository otpChallengeRepository;
     private final OtpProperties otpProperties;
 
-    void checkRequestAllowed(String destination, String purpose, Instant now) {
+    void checkRequestAllowed(String destination, String purpose, String clientIp, Instant now) {
         Optional<OtpChallenge> latest = otpChallengeRepository
                 .findTopByDestinationAndPurposeOrderByCreatedAtDesc(destination, purpose);
         if (latest.isPresent()) {
@@ -32,11 +32,22 @@ class OtpRateLimiter {
             }
         }
 
+        Instant windowStart = now.minus(RATE_LIMIT_WINDOW);
+
         long recentCount = otpChallengeRepository.countByDestinationAndPurposeAndCreatedAtAfter(
-                destination, purpose, now.minus(RATE_LIMIT_WINDOW));
+                destination, purpose, windowStart);
         if (recentCount >= otpProperties.maxRequestsPerHour()) {
             throw new RateLimitExceededException(
                     IdentityErrorCode.OTP_RATE_LIMIT_EXCEEDED, otpProperties.resendCooldown().toSeconds());
+        }
+
+        if (clientIp != null && !clientIp.isBlank()) {
+            long recentIpCount = otpChallengeRepository.countByRequestIpAndPurposeAndCreatedAtAfter(
+                    clientIp.trim(), purpose, windowStart);
+            if (recentIpCount >= otpProperties.maxRequestsPerIpPerHour()) {
+                throw new RateLimitExceededException(
+                        IdentityErrorCode.OTP_RATE_LIMIT_EXCEEDED, otpProperties.resendCooldown().toSeconds());
+            }
         }
     }
 }

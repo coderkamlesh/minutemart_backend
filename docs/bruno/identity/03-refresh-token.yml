@@ -1,0 +1,43 @@
+info:
+  name: Refresh Access Token
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/identity/auth/refresh"
+  headers:
+    - name: Origin
+      value: "{{origin}}"
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const data = res.getBody()?.data;
+          if (data?.accessToken) {
+            bru.setEnvVar("accessToken", data.accessToken);
+          }
+          if (data?.accountId) {
+            bru.setEnvVar("accountId", data.accountId);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Response contains refreshed accessToken", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.accessToken).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

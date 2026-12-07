@@ -41,8 +41,12 @@ class AuthController {
     private final RefreshCookieReader refreshCookieReader;
 
     @PostMapping("/otp/request")
-    ResponseEntity<ApiResponse<OtpRequestResponse>> requestOtp(@Valid @RequestBody OtpRequestPayload request) {
-        OtpRequestService.OtpRequestResult result = otpRequestService.requestOtp(request.mobileNumber());
+    ResponseEntity<ApiResponse<OtpRequestResponse>> requestOtp(
+            @Valid @RequestBody OtpRequestPayload request,
+            HttpServletRequest httpRequest) {
+        OtpRequestService.OtpRequestResult result = otpRequestService.requestOtp(
+                request.mobileNumber(),
+                ClientIpResolver.resolve(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(new OtpRequestResponse(

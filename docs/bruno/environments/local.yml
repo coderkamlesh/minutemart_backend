@@ -1,0 +1,22 @@
+name: local
+variables:
+  - name: baseUrl
+    value: http://localhost:8080
+  - name: origin
+    value: http://localhost:3000
+  - name: mobileNumber
+    value: "9876543210"
+  - name: deviceId
+    value: bruno-local-device
+  - name: challengeId
+    value: 81a22881-710e-46b9-8e51-33d68f0a6cdf
+  - name: otpCode
+    value: "009907"
+  - name: accountId
+    value: aff77073-2235-422a-88af-09a9d95f8325
+  - name: customerId
+    value: 84183777-1aa1-40a4-bcf2-2c2aeafeb8af
+  - secret: true
+    name: accessToken
+  - secret: true
+    name: registrationToken

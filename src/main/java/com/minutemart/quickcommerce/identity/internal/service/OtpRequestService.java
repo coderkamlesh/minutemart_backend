@@ -19,7 +19,6 @@ public class OtpRequestService {
 
     private static final Logger log = LoggerFactory.getLogger(OtpRequestService.class);
 
-    private final PhoneNumberNormalizer phoneNumberNormalizer;
     private final TokenCryptoService tokenCryptoService;
     private final OtpSender otpSender;
     private final OtpProperties otpProperties;
@@ -27,19 +26,22 @@ public class OtpRequestService {
     private final OtpRateLimiter otpRateLimiter;
     private final TransactionTemplate transactionTemplate;
 
-    public OtpRequestResult requestOtp(String rawMobileNumber) {
-        String normalizedPhone = phoneNumberNormalizer.normalize(rawMobileNumber);
+    public OtpRequestResult requestOtp(String mobileNumber) {
+        return requestOtp(mobileNumber, null);
+    }
+
+    public OtpRequestResult requestOtp(String mobileNumber, String clientIp) {
         String purpose = OtpPurpose.CONSUMER_AUTH.name();
         Instant now = Instant.now();
 
         CreatedChallenge created = transactionTemplate.execute(status -> {
-            otpRateLimiter.checkRequestAllowed(normalizedPhone, purpose, now);
+            otpRateLimiter.checkRequestAllowed(mobileNumber, purpose, clientIp, now);
 
-            String rawOtp = tokenCryptoService.generateNumericOtp();
-            String codeHash = tokenCryptoService.hashOtp(normalizedPhone, rawOtp);
+            String rawOtp = resolveOtp(mobileNumber);
+            String codeHash = tokenCryptoService.hashOtp(mobileNumber, rawOtp);
             Instant expiresAt = now.plus(otpProperties.ttl());
             OtpChallenge saved = otpChallengeRepository.save(
-                    new OtpChallenge(normalizedPhone, codeHash, purpose, expiresAt, now));
+                    new OtpChallenge(mobileNumber, codeHash, purpose, expiresAt, now, clientIp));
             return new CreatedChallenge(saved.getId(), rawOtp, expiresAt);
         });
 
@@ -47,9 +49,8 @@ public class OtpRequestService {
             throw IdentityException.otpDeliveryFailed();
         }
 
-
         try {
-            otpSender.send(normalizedPhone, created.rawOtp());
+            otpSender.send(mobileNumber, created.rawOtp());
         } catch (RuntimeException ex) {
             log.warn("OTP delivery failed for challengeId={}", created.challengeId(), ex);
             transactionTemplate.executeWithoutResult(status ->
@@ -61,6 +62,11 @@ public class OtpRequestService {
                 created.challengeId(),
                 created.expiresAt(),
                 otpProperties.resendCooldown().toSeconds());
+    }
+
+    private String resolveOtp(String mobileNumber) {
+        String fixedOtp = otpProperties.fixedOtps().get(mobileNumber);
+        return fixedOtp != null ? fixedOtp : tokenCryptoService.generateNumericOtp();
     }
 
     private record CreatedChallenge(UUID challengeId, String rawOtp, Instant expiresAt) {

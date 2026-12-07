@@ -18,8 +18,14 @@ spring:
 
 identity:
   otp:
-    # Temporary until the production SMS provider is integrated.
-    sender: mock
+    sender: live
+    sms:
+      base-url: ${SMS_GATEWAY_URL:}
+      api-key: ${SMS_GATEWAY_API_KEY:}
+      sender-id: ${SMS_SENDER_ID:MMART}
+      template-id: ${SMS_TEMPLATE_ID:}
+      connect-timeout: 5s
+      read-timeout: 10s
 
 management:
   endpoints:

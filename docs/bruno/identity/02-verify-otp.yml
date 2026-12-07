@@ -1,0 +1,50 @@
+info:
+  name: Verify OTP
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/identity/auth/otp/verify"
+  body:
+    type: json
+    data: |-
+      {
+        "challengeId": "{{challengeId}}",
+        "otp": "738650",
+        "deviceId": "{{deviceId}}"
+      }
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const data = res.getBody()?.data;
+          if (data?.accessToken) {
+            bru.setEnvVar("accessToken", data.accessToken);
+          }
+          if (data?.accountId) {
+            bru.setEnvVar("accountId", data.accountId);
+          }
+          if (data?.registrationToken) {
+            bru.setEnvVar("registrationToken", data.registrationToken);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Response has valid auth status", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(["AUTHENTICATED", "REGISTRATION_REQUIRED"]).to.include(body.data.status);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

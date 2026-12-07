@@ -20,4 +20,6 @@ public interface OtpChallengeRepository extends JpaRepository<OtpChallenge, UUID
     Optional<OtpChallenge> findTopByDestinationAndPurposeOrderByCreatedAtDesc(String destination, String purpose);
 
     long countByDestinationAndPurposeAndCreatedAtAfter(String destination, String purpose, Instant after);
+
+    long countByRequestIpAndPurposeAndCreatedAtAfter(String requestIp, String purpose, Instant after);
 }

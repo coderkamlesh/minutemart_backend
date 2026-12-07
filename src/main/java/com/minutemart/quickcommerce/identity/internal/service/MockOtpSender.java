@@ -1,5 +1,6 @@
 package com.minutemart.quickcommerce.identity.internal.service;
 
+import com.minutemart.quickcommerce.identity.internal.config.OtpProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -9,7 +10,10 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "identity.otp", name = "sender", havingValue = "mock")
 public final class MockOtpSender implements OtpSender {
 
-    public MockOtpSender() {
+    private final boolean logOtp;
+
+    public MockOtpSender(OtpProperties otpProperties) {
+        this.logOtp = otpProperties.logOtp();
         log.warn("Mock OTP sender is active. No SMS messages will be delivered.");
     }
 
@@ -21,6 +25,8 @@ public final class MockOtpSender implements OtpSender {
         if (code == null || code.isBlank()) {
             throw new IllegalArgumentException("OTP code is required.");
         }
-        // Simulate delivery without sending SMS or exposing the OTP or mobile number.
+        if (logOtp) {
+            log.info("[MOCK OTP] mobileNumber={} otp={}", mobileNumber, code);
+        }
     }
 }

@@ -45,7 +45,20 @@ public class OtpChallenge {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "request_ip", length = 45, updatable = false)
+    private String requestIp;
+
     public OtpChallenge(String destination, String codeHash, String purpose, Instant expiresAt, Instant createdAt) {
+        this(destination, codeHash, purpose, expiresAt, createdAt, null);
+    }
+
+    public OtpChallenge(
+            String destination,
+            String codeHash,
+            String purpose,
+            Instant expiresAt,
+            Instant createdAt,
+            String requestIp) {
         if (destination == null || destination.isBlank()) {
             throw new IllegalArgumentException("OTP destination is required.");
         }
@@ -60,6 +73,7 @@ public class OtpChallenge {
         this.purpose = purpose;
         this.expiresAt = Objects.requireNonNull(expiresAt, "OTP expiry is required.");
         this.createdAt = Objects.requireNonNull(createdAt, "OTP creation time is required.");
+        this.requestIp = requestIp == null || requestIp.isBlank() ? null : requestIp.trim();
     }
 
     public boolean isExpired(Instant now) {

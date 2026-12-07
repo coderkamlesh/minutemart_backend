@@ -1,0 +1,44 @@
+info:
+  name: Request OTP
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/identity/auth/otp/request"
+  body:
+    type: json
+    data: |-
+      {
+        "mobileNumber": "{{mobileNumber}}"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 202) {
+          const body = res.getBody();
+          const challengeId = body?.data?.challengeId;
+          if (challengeId) {
+            bru.setEnvVar("challengeId", challengeId);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 202", function() {
+          expect(res.getStatus()).to.equal(202);
+        });
+        test("Response contains challengeId", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.challengeId).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -35,11 +35,14 @@
 - Do not use events to disguise circular dependencies; keep REST controllers separate from module APIs.
 
 ## Data Ownership
-- Use PostgreSQL with module-owned schemas and tables; only the owning module may access its operational data directly.
+- Use PostgreSQL with module-owned schemas and tables; each business module owns a dedicated schema matching its module name (e.g., `identity`, `customer`), and only the owning module may access its operational data directly.
+- Reserve the `public` schema for framework/infrastructure tables (`flyway_schema_history`, Spring Modulith's `event_publication`); never place business module tables in `public`.
+- Explicitly declare `@Table(name = "...", schema = "<module>")` on every JPA entity and always schema-qualify all DDL statements (`<schema>.<table>`) in Flyway migrations.
 - Use IDs across modules; prohibit cross-module JPA associations, foreign keys, SQL joins and direct repository access. Reporting exceptions require an ADR.
 - Allow deliberate snapshots and event-driven projections with explicit consistency expectations.
-- Manage schema changes through Flyway with globally unique versions; preserve deployed migrations and use Hibernate schema validation.
-- Enforce database constraints and concurrency invariants; use UUID, BigDecimal, explicit currency/units and Instant where applicable.
+- Manage schema changes through module-scoped Flyway migrations (`src/main/resources/db/migration/V<n>__<description>.sql`) with globally unique versions; create a module's schema via `CREATE SCHEMA IF NOT EXISTS <module>;` only when it introduces tables (no speculative empty schemas).
+- Preserve deployed migrations, keep `spring.jpa.hibernate.ddl-auto: validate` enabled (never disable validation in shared `application.yaml`), and update `CHECK` constraints via a new migration whenever persisted enum values change.
+- Enforce database constraints and concurrency invariants using explicit constraint/index names (`pk_`, `fk_`, `uq_`, `chk_`, `idx_`), intra-module FKs only, `UUID`, `BigDecimal`, explicit currency/units, and `TIMESTAMP WITH TIME ZONE` for `Instant`.
 
 ## Transactions and Events
 - Default to module-local use-case transactions; cross-module atomic writes require approval and an ADR.
@@ -54,10 +57,9 @@
 - Keep global exception handling generic; business-specific exceptions remain in their owning modules.
 - Never move business logic or entities into shared to bypass module boundaries.
 
-## Verification and Native Image
+## Verification
 - Run `ApplicationModules.of(QuickcommerceApplication.class).verify()` in CI; never weaken boundaries or disable tests to pass verification.
 - Use module integration tests, business invariant tests and concurrency tests; add ArchUnit rules for constraints Modulith cannot enforce.
-- Preserve GraalVM Native Image/AOT compatibility; avoid unnecessary reflection and register only justified runtime hints.
 - Verify authorization and resource ownership; protect credentials and sensitive data.
 - Inspect existing code and dependency versions before changes; verify version-sensitive APIs against official documentation.
 - Keep changes focused, record significant architecture decisions in ADRs and report actual test results or unexecuted checks.

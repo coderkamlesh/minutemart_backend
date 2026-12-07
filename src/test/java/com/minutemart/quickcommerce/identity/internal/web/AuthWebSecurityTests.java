@@ -77,12 +77,12 @@ class AuthWebSecurityTests {
     void requestOtpReturns202WithNoStoreCacheControl() throws Exception {
         UUID challengeId = UUID.randomUUID();
         Instant expiresAt = Instant.now().plusSeconds(300);
-        when(otpRequestService.requestOtp("+919876543210"))
+        when(otpRequestService.requestOtp(eq("9876543210"), any()))
                 .thenReturn(new OtpRequestService.OtpRequestResult(challengeId, expiresAt, 60));
 
         mockMvc.perform(post("/api/v1/identity/auth/otp/request")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mobileNumber\":\"+919876543210\"}"))
+                        .content("{\"mobileNumber\":\"9876543210\"}"))
                 .andExpect(status().isAccepted())
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("no-store")))
                 .andExpect(jsonPath("$.status").value(true))
@@ -94,12 +94,12 @@ class AuthWebSecurityTests {
 
     @Test
     void requestOtpReturns429WithRetryAfterHeader() throws Exception {
-        when(otpRequestService.requestOtp("+919876543210"))
+        when(otpRequestService.requestOtp(eq("9876543210"), any()))
                 .thenThrow(new RateLimitExceededException(IdentityErrorCode.OTP_COOLDOWN_ACTIVE, 42));
 
         mockMvc.perform(post("/api/v1/identity/auth/otp/request")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mobileNumber\":\"+919876543210\"}"))
+                        .content("{\"mobileNumber\":\"9876543210\"}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string(HttpHeaders.RETRY_AFTER, "42"))
                 .andExpect(jsonPath("$.status").value(false))
@@ -138,12 +138,12 @@ class AuthWebSecurityTests {
 
     @Test
     void unexpectedFailureDoesNotExposeExceptionMessage() throws Exception {
-        when(otpRequestService.requestOtp("+919876543210"))
+        when(otpRequestService.requestOtp(eq("9876543210"), any()))
                 .thenThrow(new IllegalStateException("Sensitive internal details"));
 
         mockMvc.perform(post("/api/v1/identity/auth/otp/request")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"mobileNumber\":\"+919876543210\"}"))
+                        .content("{\"mobileNumber\":\"9876543210\"}"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(false))
                 .andExpect(jsonPath("$.data").value(nullValue()))

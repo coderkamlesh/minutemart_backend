@@ -1,0 +1,54 @@
+info:
+  name: Complete Registration
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/customer/registration/complete"
+  body:
+    type: json
+    data: |-
+      {
+        "registrationToken": "{{registrationToken}}",
+        "firstName": "Aarav",
+        "lastName": "Sharma",
+        "dateOfBirth": "1998-05-14",
+        "deviceId": "{{deviceId}}"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const data = res.getBody()?.data;
+          if (data?.accessToken) {
+            bru.setEnvVar("accessToken", data.accessToken);
+          }
+          if (data?.accountId) {
+            bru.setEnvVar("accountId", data.accountId);
+          }
+          if (data?.customerId) {
+            bru.setEnvVar("customerId", data.customerId);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Response contains accessToken and customerId", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.accessToken).to.be.a("string");
+          expect(body.data.customerId).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
