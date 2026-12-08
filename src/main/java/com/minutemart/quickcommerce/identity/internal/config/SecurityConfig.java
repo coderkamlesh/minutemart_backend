@@ -67,6 +67,7 @@ public class SecurityConfig {
                                 "/api/v1/identity/auth/refresh",
                                 "/api/v1/identity/auth/logout",
                                 "/api/v1/customer/registration/complete").permitAll()
+                        .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")
                         .anyRequest().authenticated());
 
         return http.build();

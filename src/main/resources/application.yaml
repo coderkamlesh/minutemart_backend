@@ -40,6 +40,10 @@ identity:
     registration-token-ttl: 10m
     hmac-secret: ${OTP_HMAC_SECRET:}
 
+customer:
+  address:
+    max-per-customer: 15
+
 management:
   endpoints:
     web:
