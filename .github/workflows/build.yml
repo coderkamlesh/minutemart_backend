@@ -69,3 +69,21 @@ jobs:
             ${{ env.OCIR_REGISTRY }}/${{ secrets.OCIR_NAMESPACE }}/${{ env.OCIR_REPOSITORY }}:develop
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  deploy-mock:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy to OCI VM (minutemart-mock)
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.OCI_VM_HOST }}
+          username: ${{ secrets.OCI_VM_USER }}
+          key: ${{ secrets.OCI_VM_SSH_KEY }}
+          script_stop: true
+          script: |
+            cd /opt/apps/minutemart-mock
+            docker compose pull
+            docker compose up -d --remove-orphans
+            docker image prune -f
