@@ -81,8 +81,8 @@ jobs:
           host: ${{ secrets.OCI_VM_HOST }}
           username: ${{ secrets.OCI_VM_USER }}
           key: ${{ secrets.OCI_VM_SSH_KEY }}
-          script_stop: true
           script: |
+            set -e
             cd /opt/apps/minutemart-mock
             docker compose pull
             docker compose up -d --remove-orphans
