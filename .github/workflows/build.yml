@@ -11,7 +11,7 @@ env:
   OCIR_REPOSITORY: minutemart/backend
 
 jobs:
-  test:
+  build-and-push:
     runs-on: ubuntu-latest
 
     services:
@@ -40,16 +40,8 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Run Modulith Verification and Tests
-        run: chmod +x mvnw && ./mvnw test -B
-
-  build-and-push:
-    needs: test
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - name: Run Verification, Tests, and Package JAR
+        run: chmod +x mvnw && ./mvnw package -B
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
