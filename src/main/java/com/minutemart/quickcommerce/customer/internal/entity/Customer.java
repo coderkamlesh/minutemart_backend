@@ -70,6 +70,19 @@ public class Customer {
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
     }
 
+    public void updateProfile(
+            String firstName,
+            String lastName,
+            LocalDate dateOfBirth,
+            String profileImageUrl,
+            Instant now) {
+        this.firstName = normalizeRequiredName(firstName);
+        this.lastName = normalizeOptionalName(lastName);
+        this.dateOfBirth = Objects.requireNonNull(dateOfBirth, "Date of birth is required.");
+        this.profileImageUrl = normalizeOptionalUrl(profileImageUrl);
+        this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    }
+
     private static String normalizeRequiredName(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("First name is required.");
@@ -78,6 +91,13 @@ public class Customer {
     }
 
     private static String normalizeOptionalName(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static String normalizeOptionalUrl(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }

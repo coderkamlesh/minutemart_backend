@@ -60,7 +60,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/actuator/health",
                                 "/actuator/health/liveness",
-                                "/actuator/health/readiness").permitAll()
+                                "/actuator/health/readiness",
+                                "/api/v1/catalog/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/identity/auth/otp/request",
                                 "/api/v1/identity/auth/otp/verify",
@@ -68,6 +69,7 @@ public class SecurityConfig {
                                 "/api/v1/identity/auth/logout",
                                 "/api/v1/customer/registration/complete").permitAll()
                         .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/v1/admin/catalog/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 
         return http.build();

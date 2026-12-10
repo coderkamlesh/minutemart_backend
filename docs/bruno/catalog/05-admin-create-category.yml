@@ -1,0 +1,44 @@
+info:
+  name: Admin Create Category
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/catalog/categories"
+  body:
+    type: json
+    data: |-
+      {
+        "parentId": null,
+        "name": "Dairy & Bakery",
+        "slug": "dairy-bakery",
+        "description": "Fresh milk, bread, curd, and paneer",
+        "imageUrl": "https://cdn.minutemart.in/categories/dairy-bakery.png",
+        "displayOrder": 1,
+        "status": "ACTIVE"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const id = res.getBody()?.data?.id;
+          if (id) {
+            bru.setEnvVar("categoryId", id);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

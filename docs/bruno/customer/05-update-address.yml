@@ -1,0 +1,53 @@
+info:
+  name: Update Delivery Address
+  type: http
+  seq: 5
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/customer/addresses/:addressId"
+  params:
+    - name: addressId
+      value: "{{addressId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "label": "WORK",
+        "customLabel": null,
+        "recipientName": "Aarav Sharma",
+        "recipientPhone": "9876543210",
+        "addressLine1": "Tower B, 7th Floor",
+        "addressLine2": "DLF Cyber Hub",
+        "landmark": "Opposite Main Gate",
+        "city": "Gurugram",
+        "state": "Haryana",
+        "postalCode": "122002",
+        "countryCode": "IN",
+        "latitude": 28.494976,
+        "longitude": 77.089542,
+        "deliveryInstructions": "Leave at reception",
+        "isDefault": true
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Response contains updated address", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.label).to.equal("WORK");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

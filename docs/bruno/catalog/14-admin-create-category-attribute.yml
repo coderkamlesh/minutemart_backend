@@ -1,0 +1,42 @@
+info:
+  name: Admin Create Category Attribute
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/catalog/categories/:categoryId/attributes"
+  params:
+    - name: categoryId
+      value: "{{categoryId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Fat Content",
+        "dataType": "NUMBER",
+        "unit": "%"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const id = res.getBody()?.data?.id;
+          if (id) bru.setEnvVar("attributeId", id);
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

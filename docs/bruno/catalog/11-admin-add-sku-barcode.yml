@@ -1,0 +1,42 @@
+info:
+  name: Admin Add SKU Barcode
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/catalog/skus/:skuId/barcodes"
+  params:
+    - name: skuId
+      value: "{{skuId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "barcode": "8901262010012",
+        "barcodeType": "EAN13"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const data = res.getBody()?.data;
+          if (data?.id) bru.setEnvVar("barcodeId", data.id);
+          if (data?.barcode) bru.setEnvVar("barcode", data.barcode);
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
