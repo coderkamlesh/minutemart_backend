@@ -20,6 +20,6 @@ public record UpdateProfileRequest(
         LocalDate dateOfBirth,
 
         @Size(max = 512, message = "Profile image URL must not exceed 512 characters.")
-        @Pattern(regexp = "^https?://\\S+$", message = "Profile image URL must be a valid HTTP or HTTPS URL.")
+        @Pattern(regexp = "^(?:https?://\\S+|/api/v1/customer/profile/_managed-media/\\S+)$", message = "Profile image URL must be an HTTP URL or the current managed image URL.")
         String profileImageUrl) {
 }

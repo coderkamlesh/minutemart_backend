@@ -65,7 +65,8 @@ class CatalogAdminServiceTest {
                 productRepository,
                 productSkuRepository,
                 skuImageRepository,
-                eventPublisher);
+                eventPublisher,
+                mock(CatalogMediaLifecycle.class));
     }
 
     @Test
@@ -95,7 +96,7 @@ class CatalogAdminServiceTest {
         ReflectionTestUtils.setField(root, "id", rootId);
         ReflectionTestUtils.setField(child, "id", childId);
 
-        when(categoryRepository.findById(rootId)).thenReturn(Optional.of(root));
+        when(categoryRepository.findByIdForUpdate(rootId)).thenReturn(Optional.of(root));
         when(categoryRepository.findById(childId)).thenReturn(Optional.of(child));
         when(categoryRepository.existsBySlugAndIdNot("dairy", rootId)).thenReturn(false);
 

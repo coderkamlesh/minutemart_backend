@@ -16,7 +16,7 @@ public record UpsertBrandRequest(
         String slug,
 
         @Size(max = 512, message = "Logo URL must not exceed 512 characters.")
-        @Pattern(regexp = "^https?://\\S+$", message = "Logo URL must be a valid HTTP or HTTPS URL.")
+        @Pattern(regexp = "^(?:https?://\\S+|/api/v1/catalog/_managed-media/\\S+)$", message = "Logo URL must be an HTTP URL or the current managed logo URL.")
         String logoUrl,
 
         CatalogStatus status) {

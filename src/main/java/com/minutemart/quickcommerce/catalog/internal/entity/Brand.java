@@ -1,6 +1,7 @@
 package com.minutemart.quickcommerce.catalog.internal.entity;
 
 import com.minutemart.quickcommerce.catalog.internal.enums.CatalogStatus;
+import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,6 +38,9 @@ public class Brand {
     @Column(name = "logo_url", length = 512)
     private String logoUrl;
 
+    @Column(name = "media_attachment_id")
+    private UUID mediaAttachmentId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private CatalogStatus status = CatalogStatus.ACTIVE;
@@ -50,6 +54,7 @@ public class Brand {
     public Brand(String name, String slug, String logoUrl, CatalogStatus status, Instant now) {
         this.name = normalizeRequired(name, "Brand name is required.");
         this.slug = normalizeSlug(slug);
+        ExternalMediaUrl.validate(logoUrl);
         this.logoUrl = normalizeOptional(logoUrl);
         this.status = status == null ? CatalogStatus.ACTIVE : status;
         Instant timestamp = Objects.requireNonNull(now, "Timestamp is required.");
@@ -60,9 +65,30 @@ public class Brand {
     public void update(String name, String slug, String logoUrl, CatalogStatus status, Instant now) {
         this.name = normalizeRequired(name, "Brand name is required.");
         this.slug = normalizeSlug(slug);
-        this.logoUrl = normalizeOptional(logoUrl);
+        if (!ExternalMediaUrl.isCurrent(logoUrl, getLogoUrl(), mediaAttachmentId != null)) {
+            ExternalMediaUrl.validateReplacement(logoUrl, getLogoUrl());
+            this.logoUrl = normalizeOptional(logoUrl);
+            this.mediaAttachmentId = null;
+        }
         this.status = status == null ? this.status : status;
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    }
+
+    public String getLogoUrl() {
+        return mediaAttachmentId == null ? logoUrl
+                : "/api/v1/catalog/_managed-media/brands/" + id + "/" + mediaAttachmentId;
+    }
+
+    public void attachLogo(UUID attachmentId, Instant now) {
+        this.mediaAttachmentId = Objects.requireNonNull(attachmentId);
+        this.logoUrl = null;
+        this.updatedAt = now;
+    }
+
+    public void clearLogo(Instant now) {
+        this.mediaAttachmentId = null;
+        this.logoUrl = null;
+        this.updatedAt = now;
     }
 
     private static String normalizeRequired(String value, String message) {

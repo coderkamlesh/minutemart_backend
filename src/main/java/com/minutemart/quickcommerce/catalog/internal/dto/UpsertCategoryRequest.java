@@ -25,7 +25,7 @@ public record UpsertCategoryRequest(
         String description,
 
         @Size(max = 512, message = "Image URL must not exceed 512 characters.")
-        @Pattern(regexp = "^https?://\\S+$", message = "Image URL must be a valid HTTP or HTTPS URL.")
+        @Pattern(regexp = "^(?:https?://\\S+|/api/v1/catalog/_managed-media/\\S+)$", message = "Image URL must be an HTTP URL or the current managed image URL.")
         String imageUrl,
 
         @Min(value = 0, message = "Display order must be zero or positive.")

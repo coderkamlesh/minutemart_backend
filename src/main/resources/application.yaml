@@ -15,6 +15,10 @@ spring:
     enabled: true
     baseline-on-migrate: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 identity:
   security:
@@ -43,6 +47,22 @@ identity:
 customer:
   address:
     max-per-customer: 15
+
+storage:
+  backend: ${STORAGE_BACKEND:fake}
+  max-upload-bytes: ${STORAGE_MAX_UPLOAD_BYTES:10485760}
+  pending-ttl: ${STORAGE_PENDING_TTL:24h}
+  write-lease: ${STORAGE_WRITE_LEASE:5m}
+  cleanup-delay: ${STORAGE_CLEANUP_DELAY:PT5M}
+  oci:
+    region: ${STORAGE_OCI_REGION:}
+    namespace: ${STORAGE_OCI_NAMESPACE:}
+    bucket: ${STORAGE_OCI_BUCKET:}
+    endpoint: ${STORAGE_OCI_ENDPOINT:}
+    auth:
+      mode: ${STORAGE_OCI_AUTH_MODE:config-file}
+      config-file-path: ${STORAGE_OCI_CONFIG_FILE_PATH:}
+      profile: ${STORAGE_OCI_PROFILE:DEFAULT}
 
 management:
   endpoints:

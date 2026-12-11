@@ -24,6 +24,8 @@ import com.minutemart.quickcommerce.catalog.internal.repository.CategoryReposito
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
+import com.minutemart.quickcommerce.catalog.internal.enums.MediaOwnerType;
+import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -46,6 +48,7 @@ public class CatalogAdminService {
     private final ProductSkuRepository productSkuRepository;
     private final SkuImageRepository skuImageRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final CatalogMediaLifecycle mediaLifecycle;
 
     public CategoryResponse createCategory(UpsertCategoryRequest request) {
         String slug = request.slug().trim().toLowerCase(Locale.ROOT);
@@ -70,7 +73,7 @@ public class CatalogAdminService {
     }
 
     public CategoryResponse updateCategory(UUID categoryId, UpsertCategoryRequest request) {
-        Category category = categoryRepository.findById(categoryId)
+        Category category = categoryRepository.findByIdForUpdate(categoryId)
                 .orElseThrow(CatalogException::categoryNotFound);
 
         String slug = request.slug().trim().toLowerCase(Locale.ROOT);
@@ -78,6 +81,11 @@ public class CatalogAdminService {
             throw CatalogException.categorySlugExists();
         }
         validateParentCategory(categoryId, request.parentId());
+        if (!ExternalMediaUrl.isCurrent(request.imageUrl(), category.getImageUrl(), category.getMediaAttachmentId() != null)) {
+            ExternalMediaUrl.validateReplacement(request.imageUrl(), category.getImageUrl());
+            mediaLifecycle.retire(category.getMediaAttachmentId());
+            mediaLifecycle.cancelStaged(MediaOwnerType.CATEGORY, categoryId);
+        }
 
         category.update(
                 request.parentId(),
@@ -109,7 +117,7 @@ public class CatalogAdminService {
     }
 
     public BrandResponse updateBrand(UUID brandId, UpsertBrandRequest request) {
-        Brand brand = brandRepository.findById(brandId)
+        Brand brand = brandRepository.findByIdForUpdate(brandId)
                 .orElseThrow(CatalogException::brandNotFound);
 
         String slug = request.slug().trim().toLowerCase(Locale.ROOT);
@@ -117,6 +125,11 @@ public class CatalogAdminService {
             throw CatalogException.brandSlugExists();
         }
 
+        if (!ExternalMediaUrl.isCurrent(request.logoUrl(), brand.getLogoUrl(), brand.getMediaAttachmentId() != null)) {
+            ExternalMediaUrl.validateReplacement(request.logoUrl(), brand.getLogoUrl());
+            mediaLifecycle.retire(brand.getMediaAttachmentId());
+            mediaLifecycle.cancelStaged(MediaOwnerType.BRAND, brandId);
+        }
         brand.update(
                 request.name(),
                 slug,
@@ -268,6 +281,14 @@ public class CatalogAdminService {
     }
 
     public SkuImageResponse addSkuImage(UUID skuId, AddSkuImageRequest request) {
+        return addSkuImage(skuId, request, null);
+    }
+
+    SkuImageResponse addManagedSkuImage(UUID skuId, UUID attachmentId, String altText, int order, boolean primary) {
+        return addSkuImage(skuId, new AddSkuImageRequest(null, altText, order, primary), attachmentId);
+    }
+
+    private SkuImageResponse addSkuImage(UUID skuId, AddSkuImageRequest request, UUID attachmentId) {
         productSkuRepository.findByIdForUpdate(skuId)
                 .orElseThrow(CatalogException::skuNotFound);
 
@@ -281,13 +302,14 @@ public class CatalogAdminService {
             });
         }
 
-        SkuImage image = new SkuImage(
+        SkuImage image = attachmentId == null ? new SkuImage(
                 skuId,
                 request.imageUrl(),
                 request.altText(),
                 request.displayOrder() == null ? 0 : request.displayOrder(),
                 makePrimary,
-                now);
+                now) : SkuImage.managed(skuId, attachmentId, request.altText(),
+                        request.displayOrder() == null ? 0 : request.displayOrder(), makePrimary, now);
 
         return SkuImageResponse.from(skuImageRepository.saveAndFlush(image));
     }
@@ -300,6 +322,7 @@ public class CatalogAdminService {
                 .orElseThrow(CatalogException::skuImageNotFound);
 
         boolean wasPrimary = target.isPrimaryImage();
+        mediaLifecycle.retire(target.getMediaAttachmentId());
         skuImageRepository.delete(target);
         skuImageRepository.flush();
 

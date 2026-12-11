@@ -6,6 +6,7 @@ import com.minutemart.quickcommerce.customer.internal.entity.Customer;
 import com.minutemart.quickcommerce.customer.internal.enums.CustomerStatus;
 import com.minutemart.quickcommerce.customer.internal.exception.CustomerException;
 import com.minutemart.quickcommerce.customer.internal.repository.CustomerRepository;
+import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerProfileService {
 
     private final CustomerRepository customerRepository;
+    private final CustomerProfileImageLifecycle imageLifecycle;
 
     @Transactional(readOnly = true)
     public CustomerProfileResponse getProfile(UUID accountId) {
@@ -32,6 +34,12 @@ public class CustomerProfileService {
                 .orElseThrow(CustomerException::customerNotFound);
         ensureActive(customer);
 
+        if (!ExternalMediaUrl.isCurrent(request.profileImageUrl(), customer.getProfileImageUrl(),
+                customer.getProfileImageAttachmentId() != null)) {
+            ExternalMediaUrl.validateReplacement(request.profileImageUrl(), customer.getProfileImageUrl());
+            imageLifecycle.retire(customer.getProfileImageAttachmentId());
+            imageLifecycle.cancelStaged(accountId);
+        }
         customer.updateProfile(
                 request.firstName(),
                 request.lastName(),

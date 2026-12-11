@@ -1,5 +1,7 @@
 package com.minutemart.quickcommerce.catalog.internal.entity;
 
+import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -27,8 +29,11 @@ public class SkuImage {
     @Column(name = "sku_id", nullable = false, updatable = false)
     private UUID skuId;
 
-    @Column(name = "image_url", nullable = false, length = 512)
+    @Column(name = "image_url", length = 512)
     private String imageUrl;
+
+    @Column(name = "media_attachment_id")
+    private UUID mediaAttachmentId;
 
     @Column(name = "alt_text", length = 255)
     private String altText;
@@ -52,17 +57,34 @@ public class SkuImage {
             int displayOrder,
             boolean primaryImage,
             Instant now) {
+        this(skuId, imageUrl, null, altText, displayOrder, primaryImage, now);
+    }
+
+    private SkuImage(UUID skuId, String imageUrl, UUID attachmentId, String altText,
+            int displayOrder, boolean primaryImage, Instant now) {
         this.skuId = Objects.requireNonNull(skuId, "SKU ID is required.");
-        if (imageUrl == null || imageUrl.isBlank()) {
+        if (attachmentId == null && (imageUrl == null || imageUrl.isBlank())) {
             throw new IllegalArgumentException("Image URL is required.");
         }
-        this.imageUrl = imageUrl.trim();
+        ExternalMediaUrl.validate(imageUrl);
+        this.imageUrl = imageUrl == null ? null : imageUrl.trim();
+        this.mediaAttachmentId = attachmentId;
         this.altText = (altText == null || altText.isBlank()) ? null : altText.trim();
         this.displayOrder = displayOrder;
         this.primaryImage = primaryImage;
         Instant timestamp = Objects.requireNonNull(now, "Timestamp is required.");
         this.createdAt = timestamp;
         this.updatedAt = timestamp;
+    }
+
+    public static SkuImage managed(UUID skuId, UUID attachmentId, String altText,
+            int displayOrder, boolean primary, Instant now) {
+        return new SkuImage(skuId, null, Objects.requireNonNull(attachmentId), altText, displayOrder, primary, now);
+    }
+
+    public String getImageUrl() {
+        return mediaAttachmentId == null ? imageUrl
+                : "/api/v1/catalog/_managed-media/skus/" + skuId + "/images/" + id;
     }
 
     public void markPrimary(Instant now) {

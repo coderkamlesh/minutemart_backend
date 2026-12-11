@@ -29,7 +29,7 @@ class CustomerProfileServiceTest {
     @BeforeEach
     void setUp() {
         customerRepository = mock(CustomerRepository.class);
-        service = new CustomerProfileService(customerRepository);
+        service = new CustomerProfileService(customerRepository, mock(CustomerProfileImageLifecycle.class));
     }
 
     @Test

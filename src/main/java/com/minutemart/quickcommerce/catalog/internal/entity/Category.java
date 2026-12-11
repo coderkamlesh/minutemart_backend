@@ -1,6 +1,7 @@
 package com.minutemart.quickcommerce.catalog.internal.entity;
 
 import com.minutemart.quickcommerce.catalog.internal.enums.CatalogStatus;
+import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -43,6 +44,9 @@ public class Category {
     @Column(name = "image_url", length = 512)
     private String imageUrl;
 
+    @Column(name = "media_attachment_id")
+    private UUID mediaAttachmentId;
+
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
 
@@ -69,6 +73,7 @@ public class Category {
         this.name = normalizeRequired(name, "Category name is required.");
         this.slug = normalizeSlug(slug);
         this.description = normalizeOptional(description);
+        ExternalMediaUrl.validate(imageUrl);
         this.imageUrl = normalizeOptional(imageUrl);
         this.displayOrder = displayOrder;
         this.status = status == null ? CatalogStatus.ACTIVE : status;
@@ -90,10 +95,31 @@ public class Category {
         this.name = normalizeRequired(name, "Category name is required.");
         this.slug = normalizeSlug(slug);
         this.description = normalizeOptional(description);
-        this.imageUrl = normalizeOptional(imageUrl);
+        if (!ExternalMediaUrl.isCurrent(imageUrl, getImageUrl(), mediaAttachmentId != null)) {
+            ExternalMediaUrl.validateReplacement(imageUrl, getImageUrl());
+            this.imageUrl = normalizeOptional(imageUrl);
+            this.mediaAttachmentId = null;
+        }
         this.displayOrder = displayOrder;
         this.status = status == null ? this.status : status;
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    }
+
+    public String getImageUrl() {
+        return mediaAttachmentId == null ? imageUrl
+                : "/api/v1/catalog/_managed-media/categories/" + id + "/" + mediaAttachmentId;
+    }
+
+    public void attachImage(UUID attachmentId, Instant now) {
+        this.mediaAttachmentId = Objects.requireNonNull(attachmentId);
+        this.imageUrl = null;
+        this.updatedAt = now;
+    }
+
+    public void clearImage(Instant now) {
+        this.mediaAttachmentId = null;
+        this.imageUrl = null;
+        this.updatedAt = now;
     }
 
     private static String normalizeRequired(String value, String message) {

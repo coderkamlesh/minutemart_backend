@@ -119,7 +119,7 @@ class CatalogAdminController {
                         "Product SKU updated successfully."));
     }
 
-    @PostMapping("/skus/{skuId}/images")
+    @PostMapping(value = "/skus/{skuId}/images", consumes = "application/json")
     ResponseEntity<ApiResponse<SkuImageResponse>> addSkuImage(
             @PathVariable UUID skuId,
             @Valid @RequestBody AddSkuImageRequest request) {
