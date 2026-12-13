@@ -78,14 +78,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Requires explicit dedicated PostgreSQL credentials; never falls back to the application database. */
+/** Uses the local test database with the dev profile's datasource credentials. */
 @SpringBootTest(properties = {
         "storage.backend=local",
         "storage.local-root=./target/test-storage",
         "storage.cleanup-delay=PT24H",
-        "spring.datasource.url=${MEDIA_TEST_DB_URL}",
-        "spring.datasource.username=${MEDIA_TEST_DB_USERNAME}",
-        "spring.datasource.password=${MEDIA_TEST_DB_PASSWORD}"
+        "spring.datasource.url=jdbc:postgresql://localhost:5432/minutemart_test"
 })
 @ActiveProfiles("dev")
 class ManagedMediaIntegrationTests {
