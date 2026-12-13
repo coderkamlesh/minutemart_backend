@@ -36,17 +36,15 @@ class CatalogMediaReconcilerTest {
     private final StoredObjectReference reference = new StoredObjectReference(objectId, "catalog", "SKU", ownerId);
 
     @Test
-    void readyObjectWinsAfterExpiryCheckEvenForAnOldCatalogStage() {
+    void readyObjectWinsEvenForAnOldCatalogStage() {
         var staged = attachment(Instant.now().minus(25, ChronoUnit.HOURS));
         when(transactions.due()).thenReturn(List.of(staged));
-        when(storage.expirePending(reference)).thenReturn(false);
         when(storage.find(reference)).thenReturn(Optional.of(snapshot(StorageObjectStatus.READY)));
 
         reconciler.reconcile();
 
         var order = inOrder(transactions, storage);
         order.verify(transactions).due();
-        order.verify(storage).expirePending(reference);
         order.verify(storage).find(reference);
         order.verify(transactions).publish(staged.getId());
         verifyNoMoreInteractions(transactions, storage);
@@ -68,7 +66,6 @@ class CatalogMediaReconcilerTest {
         assertThat(staged.getState()).isEqualTo(MediaAttachmentState.PUBLISHED);
         var order = inOrder(transactions, storage);
         order.verify(transactions).due();
-        order.verify(storage).expirePending(reference);
         order.verify(storage).find(reference);
         order.verify(transactions).retireStaged(staged.getId());
         verifyNoMoreInteractions(transactions, storage);
@@ -84,7 +81,6 @@ class CatalogMediaReconcilerTest {
 
         var order = inOrder(transactions, storage);
         order.verify(transactions).due();
-        order.verify(storage).expirePending(reference);
         order.verify(storage).find(reference);
         order.verify(transactions).reschedule(eq(staged.getId()), any(Instant.class), eq(false));
         verifyNoMoreInteractions(transactions, storage);
@@ -101,7 +97,6 @@ class CatalogMediaReconcilerTest {
 
         var order = inOrder(transactions, storage);
         order.verify(transactions).due();
-        order.verify(storage).expirePending(reference);
         order.verify(storage).find(reference);
         order.verify(transactions).retireStaged(staged.getId());
         order.verify(storage).find(reference);
@@ -113,20 +108,18 @@ class CatalogMediaReconcilerTest {
     void storageExpiryCanRetireEvenARecentCatalogStageBeforeRequestingDeletion() {
         var staged = attachment(Instant.now());
         when(transactions.due()).thenReturn(List.of(staged));
-        when(storage.expirePending(reference)).thenReturn(true);
         when(storage.find(reference)).thenReturn(Optional.of(snapshot(StorageObjectStatus.DELETE_PENDING)));
         when(transactions.retireStaged(staged.getId())).thenReturn(true);
-        when(storage.requestDelete(reference)).thenReturn(true);
+        when(storage.delete(reference)).thenReturn(true);
 
         reconciler.reconcile();
 
         var order = inOrder(transactions, storage);
         order.verify(transactions).due();
-        order.verify(storage).expirePending(reference);
         order.verify(storage).find(reference);
         order.verify(transactions).retireStaged(staged.getId());
         order.verify(storage).find(reference);
-        order.verify(storage).requestDelete(reference);
+        order.verify(storage).delete(reference);
         order.verify(transactions).reschedule(eq(staged.getId()), any(Instant.class), eq(true));
         verifyNoMoreInteractions(transactions, storage);
     }
@@ -137,7 +130,7 @@ class CatalogMediaReconcilerTest {
         retired.retire(Instant.now());
         when(transactions.due()).thenReturn(List.of(retired));
         when(storage.find(reference)).thenReturn(Optional.of(snapshot(StorageObjectStatus.DELETE_PENDING)));
-        when(storage.requestDelete(reference)).thenReturn(false, true);
+        when(storage.delete(reference)).thenReturn(false, true);
         var before = Instant.now();
 
         reconciler.reconcile();
@@ -147,11 +140,11 @@ class CatalogMediaReconcilerTest {
         var retries = ArgumentCaptor.forClass(Instant.class);
         order.verify(transactions).due();
         order.verify(storage).find(reference);
-        order.verify(storage).requestDelete(reference);
+        order.verify(storage).delete(reference);
         order.verify(transactions).reschedule(eq(retired.getId()), retries.capture(), eq(false));
         order.verify(transactions).due();
         order.verify(storage).find(reference);
-        order.verify(storage).requestDelete(reference);
+        order.verify(storage).delete(reference);
         order.verify(transactions).reschedule(eq(retired.getId()), retries.capture(), eq(true));
         verifyNoMoreInteractions(transactions, storage);
         assertThat(retries.getAllValues()).allSatisfy(retry -> assertThat(retry).isAfter(before));

@@ -2,35 +2,22 @@ package com.minutemart.quickcommerce.storage.api;
 
 import java.io.InputStream;
 import java.util.Optional;
+import java.util.function.Function;
 
 public interface StorageApi {
 
     /**
-     * Stores a new object, or returns the existing result for an idempotent replay
-     * of the same owner, target and idempotency key. The caller retains ownership
-     * of {@code content}; it is read only when a new upload is actually needed.
+     * Calls stage with the reservation (including replays) before reading any bytes.
+     * The caller commits its attachment in that callback and may reject a conflicting replay.
+     * Returns the callback result only when storage is READY. The caller owns the stream.
      */
-    StoredObjectSnapshot store(StoreObjectCommand command, InputStream content);
-
-    StoredObjectSnapshot reserve(StoreObjectCommand command);
-
-    StoredObjectSnapshot uploadReserved(StoredObjectReference reference, InputStream content);
+    <T> T store(StoreObjectCommand command, InputStream content, Function<StoredObjectSnapshot, T> stage);
 
     Optional<StoredObjectSnapshot> find(StoredObjectReference reference);
 
-    /** Claims an expired PENDING reservation atomically; a completed READY write wins. */
-    boolean expirePending(StoredObjectReference reference);
+    /** Opens a READY object. The caller must close the returned stream. */
+    Optional<StoredObjectContent> open(StoredObjectReference reference);
 
-    /**
-     * Opens a READY object for reading. The returned stream must be closed by the caller.
-     */
-    Optional<StoredObjectContent> openReady(StoredObjectReference reference);
-
-    /**
-     * Marks the object for deletion and deletes it immediately when possible.
-     *
-     * @return true when the object is deleted; false when cleanup must retry later
-     *         or the object does not exist
-     */
-    boolean requestDelete(StoredObjectReference reference);
+    /** Returns false for an unknown reference or when cleanup needs to retry. */
+    boolean delete(StoredObjectReference reference);
 }

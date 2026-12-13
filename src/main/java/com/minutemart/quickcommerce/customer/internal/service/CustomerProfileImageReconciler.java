@@ -38,7 +38,6 @@ public class CustomerProfileImageReconciler {
         var reference = CustomerProfileImageTransactions.reference(attachment);
         if (attachment.getState() == ProfileImageState.STAGED) {
             boolean cancelled = transactions.retireIfInactive(attachment.getId());
-            if (!cancelled) { storage.expirePending(reference); }
             var object = storage.find(reference);
             if (!cancelled && object.isPresent() && object.get().status() == StorageObjectStatus.READY) {
                 transactions.publish(attachment.getId());
@@ -52,7 +51,7 @@ public class CustomerProfileImageReconciler {
                 return;
             }
         }
-        boolean deleted = storage.find(reference).isEmpty() || storage.requestDelete(reference);
+        boolean deleted = storage.find(reference).isEmpty() || storage.delete(reference);
         transactions.reschedule(attachment.getId(), Instant.now().plus(Duration.ofMinutes(5)), deleted);
     }
 }

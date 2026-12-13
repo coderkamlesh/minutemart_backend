@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import javax.imageio.ImageIO;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -101,10 +102,12 @@ class CustomerProfileImageServiceTest {
     @Test
     void persistsStageBeforeWritingSanitizedBytesAndPublishesAfterWriting() throws Exception {
         byte[] source = png();
-        var reservation = reserve(source);
+        var reservation = command(source);
         var reference = new StoredObjectReference(storageId, "customer", "PROFILE_IMAGE", accountId);
-        when(storage.uploadReserved(eq(reference), any())).thenAnswer(call -> {
-            var staged = onlyAttachment();
+        when(storage.store(eq(reservation), any(), any())).thenAnswer(call -> {
+            Function<StoredObjectSnapshot, ProfileImageAttachment> stage = call.getArgument(2);
+            var staged = stage.apply(pending());
+            assertThat(staged).isSameAs(onlyAttachment());
             assertThat(staged.getState()).isEqualTo(ProfileImageState.STAGED);
             assertThat(staged.getStorageObjectId()).isEqualTo(storageId);
             assertThat(staged.getFingerprint()).isEqualTo(reservation.requestFingerprint());
@@ -114,7 +117,7 @@ class CustomerProfileImageServiceTest {
             var decoded = ImageIO.read(body);
             assertThat(decoded).isNotNull();
             assertThat(decoded.getRGB(0, 0)).isEqualTo(PIXEL);
-            return ready(staged);
+            return staged;
         });
 
         service.upload(accountId, " " + KEY + " ", new ByteArrayInputStream(source));
@@ -123,30 +126,28 @@ class CustomerProfileImageServiceTest {
         assertThat(image.getState()).isEqualTo(ProfileImageState.PUBLISHED);
         assertThat(transactions.visible(accountId, image.getId())).isEqualTo(reference);
         var order = inOrder(storage, attachments);
-        order.verify(storage).reserve(reservation);
-        order.verify(attachments).saveAndFlush(image);
-        order.verify(storage).uploadReserved(eq(reference), any());
-        order.verify(attachments).saveAndFlush(image);
+        order.verify(storage).store(eq(reservation), any(), any());
+        order.verify(attachments, times(2)).saveAndFlush(image);
     }
 
     @Test
     void sameKeyAndPayloadReplayKeepsPublicationWithoutReuploading() throws Exception {
         byte[] source = png();
-        var reservation = reserve(source);
-        when(storage.uploadReserved(eq(new StoredObjectReference(storageId, "customer", "PROFILE_IMAGE", accountId)),
-                any())).thenAnswer(call -> ready(onlyAttachment()));
+        var reservation = command(source);
+        when(storage.store(eq(reservation), any(), any())).thenAnswer(call -> {
+            Function<StoredObjectSnapshot, ProfileImageAttachment> stage = call.getArgument(2);
+            return stage.apply(rows.isEmpty() ? pending() : ready(onlyAttachment()));
+        });
 
         service.upload(accountId, KEY, new ByteArrayInputStream(source));
         var published = onlyAttachment();
         Instant publicationTime = customer.getUpdatedAt();
-        when(storage.reserve(reservation)).thenReturn(ready(published));
         service.upload(accountId, KEY, new ByteArrayInputStream(source));
 
         assertThat(onlyAttachment()).isSameAs(published);
         assertThat(customer.getProfileImageAttachmentId()).isEqualTo(published.getId());
         assertThat(customer.getUpdatedAt()).isEqualTo(publicationTime);
-        verify(storage, times(2)).reserve(reservation);
-        verify(storage).uploadReserved(eq(reference(published)), any());
+        verify(storage, times(2)).store(eq(reservation), any(), any());
         verify(attachments, times(2)).saveAndFlush(published);
     }
 
@@ -164,11 +165,13 @@ class CustomerProfileImageServiceTest {
     @Test
     void terminalStorageReservationsAreRejectedBeforeStaging() throws Exception {
         byte[] source = png();
-        var reservation = reserve(source);
+        var reservation = command(source);
 
         for (var state : List.of(StorageObjectStatus.DELETE_PENDING, StorageObjectStatus.DELETED)) {
-            when(storage.reserve(reservation))
-                    .thenReturn(new StoredObjectSnapshot(storageId, state, PNG, null, null));
+            when(storage.store(eq(reservation), any(), any())).thenAnswer(call -> {
+                Function<StoredObjectSnapshot, ProfileImageAttachment> stage = call.getArgument(2);
+                return stage.apply(new StoredObjectSnapshot(storageId, state, PNG, null, null));
+            });
 
             assertMediaStatus(() -> service.upload(accountId, KEY, new ByteArrayInputStream(source)),
                     HttpStatus.CONFLICT);
@@ -177,15 +180,19 @@ class CustomerProfileImageServiceTest {
         assertThat(rows).isEmpty();
         assertThat(customer.getProfileImageAttachmentId()).isNull();
         verifyNoInteractions(attachments);
-        verify(storage, never()).uploadReserved(any(), any());
+        verify(storage, times(2)).store(eq(reservation), any(), any());
     }
 
     @Test
     void storageFailureDoesNotPublishAndLeavesStageForRecovery() throws Exception {
         byte[] source = png();
-        reserve(source);
+        var reservation = command(source);
         var reference = new StoredObjectReference(storageId, "customer", "PROFILE_IMAGE", accountId);
-        when(storage.uploadReserved(eq(reference), any())).thenThrow(new IllegalStateException("Storage reply lost"));
+        when(storage.store(eq(reservation), any(), any())).thenAnswer(call -> {
+            Function<StoredObjectSnapshot, ProfileImageAttachment> stage = call.getArgument(2);
+            stage.apply(pending());
+            throw new IllegalStateException("Storage reply lost");
+        });
 
         assertThatThrownBy(() -> service.upload(accountId, KEY, new ByteArrayInputStream(source)))
                 .isInstanceOf(IllegalStateException.class).hasMessage("Storage reply lost");
@@ -193,8 +200,8 @@ class CustomerProfileImageServiceTest {
         assertThat(staged.getState()).isEqualTo(ProfileImageState.STAGED);
         assertThat(customer.getProfileImageAttachmentId()).isNull();
         assertThat(transactions.due()).containsExactly(staged);
-        verify(storage).uploadReserved(eq(reference), any());
-        verify(storage, never()).requestDelete(reference);
+        verify(storage).store(eq(reservation), any(), any());
+        verify(storage, never()).delete(reference);
     }
 
     @Test
@@ -240,19 +247,20 @@ class CustomerProfileImageServiceTest {
         when(storage.find(reference)).thenReturn(Optional.of(ready(published)));
 
         var download = service.download(accountId, published.getId());
-        verify(storage, never()).openReady(reference);
+        verify(storage, never()).open(reference);
         service.clear(accountId);
 
         assertMediaStatus(() -> download.source().getInputStream(), HttpStatus.NOT_FOUND);
-        verify(storage, never()).openReady(reference);
+        verify(storage, never()).open(reference);
     }
 
-    private StoreObjectCommand reserve(byte[] source) {
-        var command = new StoreObjectCommand(
+    private StoreObjectCommand command(byte[] source) {
+        return new StoreObjectCommand(
                 "customer", "PROFILE_IMAGE", accountId, PNG, KEY, ImageSanitizer.sha256(source));
-        when(storage.reserve(command))
-                .thenReturn(new StoredObjectSnapshot(storageId, StorageObjectStatus.PENDING, PNG, null, null));
-        return command;
+    }
+
+    private StoredObjectSnapshot pending() {
+        return new StoredObjectSnapshot(storageId, StorageObjectStatus.PENDING, PNG, null, null);
     }
 
     private ProfileImageAttachment publish(String key) {

@@ -26,16 +26,17 @@ public class CustomerProfileImageService {
 
     public void upload(UUID accountId, String key, InputStream input) throws IOException {
         transactions.authorize(accountId);
-        key = MediaUploadKey.normalize(key);
+        String normalizedKey = MediaUploadKey.normalize(key);
         var image = ImageSanitizer.sanitize(input);
-        var reserved = storage.reserve(new StoreObjectCommand(
-                "customer", "PROFILE_IMAGE", accountId, image.contentType(), key, image.sourceSha256()));
-        if (reserved.status() != StorageObjectStatus.PENDING && reserved.status() != StorageObjectStatus.READY) {
-            throw MediaException.conflict();
-        }
-        var attachment = transactions.stage(accountId, reserved.id(), key, image.sourceSha256());
+        var command = new StoreObjectCommand(
+                "customer", "PROFILE_IMAGE", accountId, image.contentType(), normalizedKey, image.sourceSha256());
+        var attachment = storage.store(command, new ByteArrayInputStream(image.bytes()), reserved -> {
+            if (reserved.status() != StorageObjectStatus.PENDING && reserved.status() != StorageObjectStatus.READY) {
+                throw MediaException.conflict();
+            }
+            return transactions.stage(accountId, reserved.id(), normalizedKey, image.sourceSha256());
+        });
         if (attachment.getState() != ProfileImageState.PUBLISHED) {
-            storage.uploadReserved(CustomerProfileImageTransactions.reference(attachment), new ByteArrayInputStream(image.bytes()));
             transactions.publish(attachment.getId());
         }
     }
@@ -48,7 +49,7 @@ public class CustomerProfileImageService {
                 .orElseThrow(MediaException::notFound);
         return new ImageDownload(object.contentType(), object.sizeBytes(), object.sha256(), () -> {
             var current = transactions.visible(accountId, mediaId);
-            return storage.openReady(current).orElseThrow(MediaException::notFound).content();
+            return storage.open(current).orElseThrow(MediaException::notFound).content();
         });
     }
 

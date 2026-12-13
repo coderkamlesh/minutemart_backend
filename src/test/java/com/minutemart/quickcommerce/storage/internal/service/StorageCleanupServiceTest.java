@@ -55,7 +55,7 @@ class StorageCleanupServiceTest {
         var adapter = new FakeObjectStorageAdapter();
         Duration cleanupDelay = Duration.ofMinutes(5);
         var cleanup = new StorageCleanupService(transactions, adapter, new StorageProperties(
-                "fake", 100, Duration.ofHours(1), Duration.ofMinutes(10), cleanupDelay, Duration.ofHours(1), null));
+                "local", 100, Duration.ofHours(1), Duration.ofMinutes(10), cleanupDelay, Duration.ofHours(1), java.nio.file.Path.of("."), null));
         UUID attemptId = UUID.randomUUID();
         String bucket = "fake";
         String retiredKey = "objects/retired";
@@ -69,7 +69,7 @@ class StorageCleanupServiceTest {
                     Instant cutoff = invocation.getArgument(0);
                     return retired.getNextCheckAt().isAfter(cutoff) ? List.of() : List.of(retired);
                 });
-        when(storageRepository.findAllByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(any(), any(), any()))
+        when(storageRepository.findAllByStatusAndReservationExpiresAtBeforeOrderByReservationExpiresAtAsc(any(), any(), any()))
                 .thenReturn(List.of());
         when(storageRepository.findAllByStatusOrderByUpdatedAtAsc(any(), any())).thenReturn(List.of());
         adapter.put(bucket, winningKey, new byte[] {1}, contentType);

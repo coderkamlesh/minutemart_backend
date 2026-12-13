@@ -6,8 +6,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -57,12 +57,10 @@ public class RetiredObjectAttempt {
     }
 
     public boolean recordDeleteResult(Instant now, Duration delay, Duration retention, boolean deleted) {
-        if (deleted && deletedAt == null) {
-            deletedAt = Objects.requireNonNull(now, "Timestamp is required.");
-        }
-        // A final successful delete covers writes that arrived after the first delete.
-        if (deleted && !now.isBefore(deletedAt.plus(retention))) {
-            return true;
+        if (deleted) {
+            if (deletedAt == null) { deletedAt = now; }
+            // A final successful delete covers late writes after the first delete.
+            if (!now.isBefore(deletedAt.plus(retention))) { return true; }
         }
         this.nextCheckAt = now.plus(delay);
         return false;

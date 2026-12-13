@@ -22,7 +22,7 @@ public interface StorageObjectRepository extends JpaRepository<StorageObject, UU
     @Query("select o from StorageObject o where o.id = :id")
     Optional<StorageObject> findByIdForUpdate(@Param("id") UUID id);
 
-    List<StorageObject> findAllByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(
+    List<StorageObject> findAllByStatusAndReservationExpiresAtBeforeOrderByReservationExpiresAtAsc(
             StorageObjectStatus status, Instant expiresAt, Pageable pageable);
 
     List<StorageObject> findAllByStatusOrderByUpdatedAtAsc(

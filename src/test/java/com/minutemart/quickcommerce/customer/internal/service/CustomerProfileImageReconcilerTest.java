@@ -67,10 +67,9 @@ class CustomerProfileImageReconcilerTest {
         assertThat(transactions.due()).isEmpty();
         verify(attachments).saveAndFlush(staged);
         var order = inOrder(storage);
-        order.verify(storage).expirePending(reference);
         order.verify(storage).find(reference);
-        verify(storage, never()).uploadReserved(any(), any());
-        verify(storage, never()).requestDelete(reference);
+        verify(storage, never()).store(any(), any(), any());
+        verify(storage, never()).delete(reference);
     }
 
     @Test
@@ -78,14 +77,13 @@ class CustomerProfileImageReconcilerTest {
         var staged = stageAt(Instant.now());
         ReflectionTestUtils.setField(customer, "status", CustomerStatus.INACTIVE);
         storedAs(StorageObjectStatus.READY);
-        when(storage.requestDelete(reference)).thenReturn(true);
+        when(storage.delete(reference)).thenReturn(true);
 
         reconciler.reconcile();
 
         assertThat(staged.getState()).isEqualTo(ProfileImageState.DELETED);
         assertThat(customer.getProfileImageAttachmentId()).isNull();
-        verify(storage, never()).expirePending(reference);
-        verify(storage).requestDelete(reference);
+        verify(storage).delete(reference);
         verify(attachments, never()).saveAndFlush(staged);
     }
 
@@ -99,16 +97,15 @@ class CustomerProfileImageReconcilerTest {
         assertThat(staged.getState()).isEqualTo(ProfileImageState.STAGED);
         assertThat(staged.getRetryAt()).isAfter(Instant.now());
         assertThat(customer.getProfileImageAttachmentId()).isNull();
-        verify(storage).expirePending(reference);
-        verify(storage, never()).requestDelete(reference);
+        verify(storage).find(reference);
+        verify(storage, never()).delete(reference);
     }
 
     @Test
     void retiresStageAfterStorageAtomicallyExpiresItAndBeforeRequestingDeletion() {
         var staged = stageAt(Instant.now());
-        when(storage.expirePending(reference)).thenReturn(true);
         storedAs(StorageObjectStatus.DELETE_PENDING);
-        when(storage.requestDelete(reference)).thenAnswer(call -> {
+        when(storage.delete(reference)).thenAnswer(call -> {
             assertThat(staged.getState()).isEqualTo(ProfileImageState.DELETE_PENDING);
             return true;
         });
@@ -117,23 +114,23 @@ class CustomerProfileImageReconcilerTest {
 
         assertThat(staged.getState()).isEqualTo(ProfileImageState.DELETED);
         assertThat(customer.getProfileImageAttachmentId()).isNull();
-        verify(storage).requestDelete(reference);
+        verify(storage).delete(reference);
     }
 
     @Test
-    void requestDeleteFailuresKeepRetryScheduledUntilStorageConfirmsDeletion() {
+    void deleteFailuresKeepRetryScheduledUntilStorageConfirmsDeletion() {
         var image = stageAt(Instant.now());
         image.publish();
         customer.attachProfileImage(image.getId(), Instant.now());
         transactions.clear(accountId);
         storedAs(StorageObjectStatus.READY);
-        when(storage.requestDelete(reference)).thenReturn(false)
+        when(storage.delete(reference)).thenReturn(false)
                 .thenThrow(new IllegalStateException("Storage unavailable")).thenReturn(true);
 
         reconciler.reconcile();
         assertPendingRetry(image);
         reconciler.reconcile();
-        verify(storage).requestDelete(reference);
+        verify(storage).delete(reference);
 
         image.retryLater(Instant.now().minusSeconds(1));
         reconciler.reconcile();
@@ -145,7 +142,7 @@ class CustomerProfileImageReconcilerTest {
         assertThat(image.getState()).isEqualTo(ProfileImageState.DELETED);
         assertThat(transactions.due()).isEmpty();
         assertThat(customer.getProfileImageAttachmentId()).isNull();
-        verify(storage, times(3)).requestDelete(reference);
+        verify(storage, times(3)).delete(reference);
     }
 
     private ProfileImageAttachment stageAt(Instant createdAt) {

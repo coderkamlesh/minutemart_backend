@@ -36,6 +36,7 @@ public class CustomerProfileImageTransactions {
         if (existing.isPresent()) {
             entityManager.refresh(existing.get());
             existing.get().verifyReplay(fingerprint);
+            if (!existing.get().getStorageObjectId().equals(storageId)) { throw MediaException.conflict(); }
             return existing.get();
         }
         if (!attachments.findByAccountIdAndState(accountId, ProfileImageState.STAGED).isEmpty()) {

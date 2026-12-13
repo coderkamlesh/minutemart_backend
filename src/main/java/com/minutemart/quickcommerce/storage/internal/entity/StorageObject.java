@@ -1,6 +1,7 @@
 package com.minutemart.quickcommerce.storage.internal.entity;
 
 import com.minutemart.quickcommerce.storage.api.StorageObjectStatus;
+import com.minutemart.quickcommerce.storage.api.StoreObjectCommand;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -68,7 +69,7 @@ public class StorageObject {
     private Instant attemptExpiresAt;
 
     @Column(name = "expires_at", nullable = false)
-    private Instant expiresAt;
+    private Instant reservationExpiresAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -76,36 +77,38 @@ public class StorageObject {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    public StorageObject(
-            String ownerModule,
-            String ownerType,
-            UUID ownerId,
-            String objectKey,
-            String bucket,
-            String contentType,
-            String idempotencyKey,
-            String requestFingerprint,
-            Instant expiresAt,
-            Instant now) {
-        this.ownerModule = requireText(ownerModule, "Owner module");
-        this.ownerType = requireText(ownerType, "Owner type");
-        this.ownerId = Objects.requireNonNull(ownerId, "Owner ID is required.");
-        this.objectKey = requireText(objectKey, "Object key");
-        this.bucket = requireText(bucket, "Bucket");
-        this.contentType = requireText(contentType, "Content type");
-        this.idempotencyKey = requireText(idempotencyKey, "Idempotency key");
-        this.requestFingerprint = requireText(requestFingerprint, "Request fingerprint");
-        this.expiresAt = Objects.requireNonNull(expiresAt, "Expiry is required.");
-        this.status = StorageObjectStatus.PENDING;
-        Objects.requireNonNull(now, "Timestamp is required.");
-        this.createdAt = now;
-        this.updatedAt = now;
+    public static StorageObject reserve(StoreObjectCommand command, String bucket, Instant expiresAt, Instant now) {
+        var object = new StorageObject();
+        object.ownerModule = command.ownerModule();
+        object.ownerType = command.ownerType();
+        object.ownerId = command.ownerId();
+        object.objectKey = newObjectKey();
+        object.bucket = requireText(bucket, "Bucket");
+        object.contentType = command.contentType();
+        object.idempotencyKey = command.idempotencyKey();
+        object.requestFingerprint = command.requestFingerprint();
+        object.reservationExpiresAt = Objects.requireNonNull(expiresAt, "Expiry is required.");
+        object.status = StorageObjectStatus.PENDING;
+        object.createdAt = Objects.requireNonNull(now, "Timestamp is required.");
+        object.updatedAt = now;
+        return object;
+    }
+
+    public static String newObjectKey() {
+        return "objects/" + UUID.randomUUID();
+    }
+
+    public boolean reservationExpired(Instant now) {
+        return status == StorageObjectStatus.PENDING && !reservationExpiresAt.isAfter(now);
     }
 
     public void claimAttempt(
             String newObjectKey, UUID attemptToken, Instant attemptExpiresAt, Instant now) {
         if (status != StorageObjectStatus.PENDING) {
             throw new IllegalStateException("Only a PENDING object can claim a write attempt.");
+        }
+        if (this.attemptToken != null && this.attemptExpiresAt.isAfter(now)) {
+            throw new IllegalStateException("A writer still owns this attempt.");
         }
         this.objectKey = requireText(newObjectKey, "Object key");
         this.attemptToken = Objects.requireNonNull(attemptToken, "Attempt token is required.");
@@ -149,6 +152,10 @@ public class StorageObject {
     }
 
     public void markDeleted(Instant now) {
+        if (status == StorageObjectStatus.DELETED) { return; }
+        if (status != StorageObjectStatus.DELETE_PENDING) {
+            throw new IllegalStateException("Deletion must be requested first.");
+        }
         this.status = StorageObjectStatus.DELETED;
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
     }

@@ -69,8 +69,8 @@ class StorageObjectTransactionServiceTest {
 
         var replay = transactions.reserve(command(FINGERPRINT), BUCKET, NOW, EXPIRES_AT);
 
-        assertThat(replay.id()).isEqualTo(objectId);
-        assertThat(replay.status()).isEqualTo(StorageObjectStatus.PENDING);
+        assertThat(replay.snapshot().id()).isEqualTo(objectId);
+        assertThat(replay.snapshot().status()).isEqualTo(StorageObjectStatus.PENDING);
         assertThatThrownBy(() -> transactions.reserve(command("different-digest"), BUCKET, NOW, EXPIRES_AT))
                 .isInstanceOf(StorageException.class)
                 .satisfies(ex -> assertThat(((StorageException) ex).getCode())
@@ -104,7 +104,6 @@ class StorageObjectTransactionServiceTest {
         UUID retry = UUID.randomUUID();
         object.claimAttempt("objects/failed", failed, NOW.plusSeconds(30), NOW);
         when(repository.findByIdForUpdate(objectId)).thenReturn(Optional.of(object));
-        when(repository.saveAndFlush(object)).thenReturn(object);
 
         assertThat(transactions.failAttempt(objectId, failed, NOW)).isTrue();
         assertThat(object.getAttemptToken()).isNull();
@@ -129,7 +128,6 @@ class StorageObjectTransactionServiceTest {
         Instant leaseExpiry = NOW.plusSeconds(30);
         object.claimAttempt("objects/first", staleToken, leaseExpiry, NOW);
         when(repository.findByIdForUpdate(objectId)).thenReturn(Optional.of(object));
-        when(repository.saveAndFlush(object)).thenReturn(object);
 
         var claim = transactions.claimAttempt(
                 objectId, "objects/second", currentToken, NOW.plusSeconds(60), leaseExpiry);
@@ -162,7 +160,6 @@ class StorageObjectTransactionServiceTest {
         UUID token = UUID.randomUUID();
         object.claimAttempt("objects/in-flight", token, EXPIRES_AT.plusSeconds(30), NOW);
         when(repository.findByIdForUpdate(objectId)).thenReturn(Optional.of(object));
-        when(repository.saveAndFlush(object)).thenReturn(object);
         when(retiredRepository.findByObjectKey("objects/in-flight")).thenReturn(Optional.empty());
 
         assertThat(transactions.claimExpiredPending(objectId, EXPIRES_AT.minusSeconds(1))).isEmpty();
@@ -199,7 +196,6 @@ class StorageObjectTransactionServiceTest {
     void normalReadyDeletionDoesNotRetireTheCompletedAttempt() {
         var object = readyObject();
         when(repository.findByIdForUpdate(objectId)).thenReturn(Optional.of(object));
-        when(repository.saveAndFlush(object)).thenReturn(object);
 
         var marked = transactions.markDeletePending(objectId, NOW.plusSeconds(2)).orElseThrow();
 
@@ -218,9 +214,7 @@ class StorageObjectTransactionServiceTest {
     }
 
     private StorageObject pendingObject() {
-        var object = new StorageObject(
-                MODULE, TYPE, ownerId, "objects/reservation", BUCKET, CONTENT_TYPE,
-                IDEMPOTENCY_KEY, FINGERPRINT, EXPIRES_AT, NOW);
+        var object = StorageObject.reserve(command(FINGERPRINT), BUCKET, EXPIRES_AT, NOW);
         ReflectionTestUtils.setField(object, "id", objectId);
         return object;
     }

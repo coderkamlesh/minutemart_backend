@@ -48,6 +48,7 @@ public class CatalogMediaTransactions {
         if (existing.isPresent()) {
             entityManager.refresh(existing.get());
             existing.get().verifyReplay(fingerprint);
+            if (!existing.get().getStorageObjectId().equals(storageId)) { throw MediaException.conflict(); }
             return existing.get();
         }
         if (type != MediaOwnerType.SKU

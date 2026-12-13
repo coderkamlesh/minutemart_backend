@@ -1,7 +1,6 @@
 package com.minutemart.quickcommerce.storage.internal.adapter;
 
 import java.io.InputStream;
-import java.util.Optional;
 
 /**
  * Internal port between the storage service and a concrete object store.
@@ -11,14 +10,9 @@ import java.util.Optional;
  */
 public interface ObjectStorageAdapter {
 
-    void put(String bucket, String objectKey, byte[] content, String contentType);
+    void put(String bucket, String objectKey, byte[] content, String contentType, String sha256);
 
     InputStream get(String bucket, String objectKey);
 
     void delete(String bucket, String objectKey);
-
-    Optional<RemoteObjectMetadata> head(String bucket, String objectKey);
-
-    record RemoteObjectMetadata(String contentType, long sizeBytes) {
-    }
 }

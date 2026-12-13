@@ -1,5 +1,6 @@
 package com.minutemart.quickcommerce.storage.internal.adapter;
 
+import com.minutemart.quickcommerce.shared.media.ImageSanitizer;
 import com.minutemart.quickcommerce.storage.internal.exception.StorageException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -7,22 +8,19 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.annotation.Profile;
-import org.springframework.stereotype.Service;
 
-/**
- * In-memory adapter for local development and tests. Never active in the prod
- * profile. Content does not survive a restart.
- */
-@Service
-@Profile("!prod")
-@ConditionalOnProperty(prefix = "storage", name = "backend", havingValue = "fake", matchIfMissing = true)
 public class FakeObjectStorageAdapter implements ObjectStorageAdapter {
 
     private final Map<String, StoredObject> objects = new ConcurrentHashMap<>();
 
     @Override
+    public void put(String bucket, String key, byte[] bytes, String contentType, String sha256) {
+        put(bucket, key, bytes, contentType);
+        if (!ImageSanitizer.sha256(objects.get(compositeKey(bucket, key)).content()).equals(sha256)) {
+            throw StorageException.operationFailed(new IllegalStateException("Stored checksum mismatch"));
+        }
+    }
+
     public void put(String bucket, String objectKey, byte[] content, String contentType) {
         objects.put(compositeKey(bucket, objectKey),
                 new StoredObject(Arrays.copyOf(content, content.length), contentType));
@@ -42,7 +40,6 @@ public class FakeObjectStorageAdapter implements ObjectStorageAdapter {
         objects.remove(compositeKey(bucket, objectKey));
     }
 
-    @Override
     public Optional<RemoteObjectMetadata> head(String bucket, String objectKey) {
         StoredObject stored = objects.get(compositeKey(bucket, objectKey));
         if (stored == null) {
@@ -54,6 +51,8 @@ public class FakeObjectStorageAdapter implements ObjectStorageAdapter {
     private static String compositeKey(String bucket, String objectKey) {
         return bucket + "\n" + objectKey;
     }
+
+    public record RemoteObjectMetadata(String contentType, long sizeBytes) {}
 
     private record StoredObject(byte[] content, String contentType) {
     }

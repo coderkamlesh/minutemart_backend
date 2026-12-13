@@ -18,7 +18,6 @@ import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
 import com.minutemart.quickcommerce.storage.internal.enums.StorageErrorCode;
 import com.minutemart.quickcommerce.storage.internal.exception.StorageException;
 import com.minutemart.quickcommerce.storage.internal.service.StorageObjectTransactionService.AttemptClaim;
-import com.minutemart.quickcommerce.storage.internal.service.StorageObjectTransactionService.ReadyObject;
 import com.minutemart.quickcommerce.storage.internal.service.StorageObjectTransactionService.Reservation;
 import com.minutemart.quickcommerce.storage.internal.service.StorageObjectTransactionService.StoredObjectRef;
 import java.io.ByteArrayInputStream;
@@ -34,13 +33,13 @@ import org.junit.jupiter.api.Test;
 
 class StorageServiceTest {
 
-    private static final String BUCKET = "fake";
+    private static final String BUCKET = "minutemart";
     private static final String KEY = "objects/claimed-attempt";
     private static final String CONTENT_TYPE = "image/png";
     private static final byte[] CONTENT = {'a', 'b', 'c'};
     private static final String SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static final StorageProperties PROPERTIES = new StorageProperties(
-            "fake", 3, Duration.ofHours(1), Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofHours(1), null);
+            "local", 3, Duration.ofHours(1), Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofHours(1), java.nio.file.Path.of("."), null);
 
     private final UUID objectId = UUID.randomUUID();
     private final UUID ownerId = UUID.randomUUID();
@@ -70,16 +69,16 @@ class StorageServiceTest {
                     storedReservation.set(reservation(ready));
                     return ready;
                 });
-        when(transactions.findReady(objectId)).thenReturn(
-                Optional.of(new ReadyObject(BUCKET, KEY, CONTENT_TYPE, CONTENT.length, SHA256)));
 
-        assertThat(service.reserve(command)).isEqualTo(pending);
-        assertThat(adapter.head(BUCKET, KEY)).isEmpty();
-        verify(transactions, never()).claimAttempt(any(), any(), any(), any(), any());
-
-        assertThat(service.uploadReserved(reference, new ByteArrayInputStream(CONTENT))).isEqualTo(ready);
+        UUID staged = service.store(command, new ByteArrayInputStream(CONTENT), snapshot -> {
+            assertThat(snapshot).isEqualTo(pending);
+            assertThat(adapter.head(BUCKET, KEY)).isEmpty();
+            verify(transactions, never()).claimAttempt(any(), any(), any(), any(), any());
+            return snapshot.id();
+        });
+        assertThat(staged).isEqualTo(objectId);
         assertThat(service.find(reference).orElseThrow()).isEqualTo(ready);
-        var result = service.openReady(reference).orElseThrow();
+        var result = service.open(reference).orElseThrow();
         try (var stream = result.content()) {
             assertThat(new String(stream.readAllBytes(), StandardCharsets.US_ASCII)).isEqualTo("abc");
         }
@@ -91,10 +90,8 @@ class StorageServiceTest {
     @Test
     void readyReplayDoesNotReadCloseOrReuploadTheSuppliedStream() {
         when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(ready));
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(ready)));
-
-        assertThat(service.store(command, unreadableStream())).isEqualTo(ready);
-        assertThat(service.uploadReserved(reference, unreadableStream())).isEqualTo(ready);
+        StoredObjectSnapshot replay = service.store(command, unreadableStream(), snapshot -> snapshot);
+        assertThat(replay).isEqualTo(ready);
 
         verify(transactions, never()).claimAttempt(any(), any(), any(), any(), any());
     }
@@ -107,7 +104,9 @@ class StorageServiceTest {
         when(transactions.findSnapshot(objectId)).thenReturn(Optional.of(ready));
         adapter.put(BUCKET, KEY, CONTENT, CONTENT_TYPE);
 
-        assertThat(service.store(command, new ByteArrayInputStream(CONTENT))).isEqualTo(ready);
+        UUID staged = service.store(command, new ByteArrayInputStream(CONTENT), snapshot -> snapshot.id());
+        assertThat(staged).isEqualTo(ready.id());
+        verify(transactions).findSnapshot(objectId);
 
         verify(transactions, never()).markReady(any(), any(), any(Long.class), any(), any());
         assertThat(adapter.head(BUCKET, KEY)).isPresent();
@@ -115,7 +114,7 @@ class StorageServiceTest {
 
     @Test
     void rejectedClaimStillFailsIfTheOtherWriterHasNotPublishedReady() {
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(pending)));
+        when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(pending));
         when(transactions.claimAttempt(eq(objectId), any(), any(), any(), any()))
                 .thenThrow(StorageException.invalidObjectState());
         when(transactions.findSnapshot(objectId)).thenReturn(Optional.of(pending));
@@ -126,7 +125,7 @@ class StorageServiceTest {
 
     @Test
     void rejectsEmptyOrOversizeContentBeforeClaimingAnAttempt() {
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(pending)));
+        when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(pending));
 
         assertUploadError(new byte[0], StorageErrorCode.EMPTY_CONTENT);
         assertUploadError(new byte[CONTENT.length + 1], StorageErrorCode.PAYLOAD_TOO_LARGE);
@@ -145,10 +144,10 @@ class StorageServiceTest {
             }
         };
         var failingService = new StorageService(transactions, partialWriteAdapter, PROPERTIES);
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(pending)));
+        when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(pending));
         givenClaim();
 
-        assertThatThrownBy(() -> failingService.uploadReserved(reference, new ByteArrayInputStream(CONTENT)))
+        assertThatThrownBy(() -> failingService.store(command, new ByteArrayInputStream(CONTENT), snapshot -> snapshot.id()))
                 .isInstanceOf(StorageException.class)
                 .satisfies(ex -> assertThat(((StorageException) ex).getCode())
                         .isEqualTo(StorageErrorCode.STORAGE_OPERATION_FAILED));
@@ -166,10 +165,10 @@ class StorageServiceTest {
             }
         };
         var truncatingService = new StorageService(transactions, truncatingAdapter, PROPERTIES);
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(pending)));
+        when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(pending));
         givenClaim();
 
-        assertThatThrownBy(() -> truncatingService.uploadReserved(reference, new ByteArrayInputStream(CONTENT)))
+        assertThatThrownBy(() -> truncatingService.store(command, new ByteArrayInputStream(CONTENT), snapshot -> snapshot.id()))
                 .isInstanceOf(StorageException.class)
                 .satisfies(ex -> assertThat(((StorageException) ex).getCode())
                         .isEqualTo(StorageErrorCode.STORAGE_OPERATION_FAILED));
@@ -180,7 +179,7 @@ class StorageServiceTest {
 
     @Test
     void removesAttemptBlobIfTheReadyTransitionLosesItsFence() {
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(pending)));
+        when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(pending));
         givenClaim();
         when(transactions.markReady(eq(objectId), eq(token), eq((long) CONTENT.length), eq(SHA256), any()))
                 .thenThrow(StorageException.invalidObjectState());
@@ -191,21 +190,15 @@ class StorageServiceTest {
     }
 
     @Test
-    void wrongOwnerCannotFindReadUploadExpireOrDeleteEvenWithTheObjectId() {
+    void wrongOwnerCannotFindReadOrDeleteEvenWithTheObjectId() {
         var wrongOwner = new StoredObjectReference(objectId, "catalog", "sku", UUID.randomUUID());
         when(transactions.findReservation(wrongOwner)).thenReturn(Optional.empty());
         adapter.put(BUCKET, KEY, CONTENT, CONTENT_TYPE);
 
         assertThat(service.find(wrongOwner)).isEmpty();
-        assertThat(service.openReady(wrongOwner)).isEmpty();
-        assertThat(service.expirePending(wrongOwner)).isFalse();
-        assertThat(service.requestDelete(wrongOwner)).isFalse();
-        assertThatThrownBy(() -> service.uploadReserved(wrongOwner, unreadableStream()))
-                .isInstanceOf(StorageException.class)
-                .satisfies(ex -> assertThat(((StorageException) ex).getCode())
-                        .isEqualTo(StorageErrorCode.OBJECT_NOT_FOUND));
+        assertThat(service.open(wrongOwner)).isEmpty();
+        assertThat(service.delete(wrongOwner)).isFalse();
 
-        verify(transactions, never()).findReady(any());
         verify(transactions, never()).claimAttempt(any(), any(), any(), any(), any());
         verify(transactions, never()).claimExpiredPending(any(), any());
         verify(transactions, never()).markDeletePending(any(), any());
@@ -213,16 +206,16 @@ class StorageServiceTest {
     }
 
     @Test
-    void scopedExpiryClaimsAnExpiredReservationWithoutDeletingBytesItself() {
-        when(transactions.findReservation(reference)).thenReturn(Optional.of(reservation(pending)));
-        var claimed = new StoredObjectRef(objectId, BUCKET, KEY, StorageObjectStatus.DELETE_PENDING);
-        when(transactions.claimExpiredPending(eq(objectId), any())).thenReturn(Optional.of(claimed));
-        adapter.put(BUCKET, KEY, CONTENT, CONTENT_TYPE);
+    void rejectedStageDoesNotReadOrClaimContent() {
+        when(transactions.reserve(eq(command), eq(BUCKET), any(), any())).thenReturn(reservation(pending));
+        var conflict = new IllegalStateException("Attachment already retired");
 
-        assertThat(service.expirePending(reference)).isTrue();
+        assertThatThrownBy(() -> service.store(command, unreadableStream(), snapshot -> {
+            throw conflict;
+        })).isSameAs(conflict);
 
-        assertThat(adapter.head(BUCKET, KEY)).isPresent();
-        verify(transactions, never()).markDeleted(any(), any());
+        verify(transactions, never()).claimAttempt(any(), any(), any(), any(), any());
+        assertThat(adapter.head(BUCKET, KEY)).isEmpty();
     }
 
     @Test
@@ -247,7 +240,7 @@ class StorageServiceTest {
         when(transactions.markDeletePending(eq(objectId), any())).thenReturn(Optional.of(deletePending));
         when(transactions.findDeletePending(any(Integer.class))).thenReturn(List.of(deletePending));
 
-        assertThat(retryingService.requestDelete(reference)).isFalse();
+        assertThat(retryingService.delete(reference)).isFalse();
         assertThat(retryingAdapter.head(BUCKET, KEY)).isPresent();
         verify(transactions, never()).markDeleted(any(), any());
 
@@ -264,11 +257,11 @@ class StorageServiceTest {
     }
 
     private Reservation reservation(StoredObjectSnapshot snapshot) {
-        return new Reservation(objectId, BUCKET, snapshot.status(), snapshot);
+        return new Reservation(BUCKET, KEY, snapshot);
     }
 
     private void assertUploadError(byte[] bytes, StorageErrorCode code) {
-        assertThatThrownBy(() -> service.uploadReserved(reference, new ByteArrayInputStream(bytes)))
+        assertThatThrownBy(() -> service.store(command, new ByteArrayInputStream(bytes), snapshot -> snapshot.id()))
                 .isInstanceOf(StorageException.class)
                 .satisfies(ex -> assertThat(((StorageException) ex).getCode()).isEqualTo(code));
     }

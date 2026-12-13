@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
@@ -131,15 +132,16 @@ class CustomerProfileImageWebTests {
         });
         when(attachments.findById(any())).thenAnswer(call ->
                 Optional.ofNullable(images.get(call.getArgument(0))));
-        when(storage.reserve(any())).thenReturn(new StoredObjectSnapshot(
-                reference.objectId(), StorageObjectStatus.PENDING, PNG, null, null));
-        when(storage.uploadReserved(eq(reference), any())).thenAnswer(call -> {
+        when(storage.store(any(), any(), any())).thenAnswer(call -> {
+            Function<StoredObjectSnapshot, ProfileImageAttachment> stage = call.getArgument(2);
+            var attachment = stage.apply(new StoredObjectSnapshot(
+                    reference.objectId(), StorageObjectStatus.PENDING, PNG, null, null));
             InputStream bytes = call.getArgument(1);
             storedBytes.set(bytes.readAllBytes());
-            return ready(reference, storedBytes.get());
+            return attachment;
         });
         when(storage.find(reference)).thenAnswer(call -> Optional.of(ready(reference, storedBytes.get())));
-        when(storage.openReady(reference)).thenAnswer(call -> Optional.of(storedContent(storedBytes.get())));
+        when(storage.open(reference)).thenAnswer(call -> Optional.of(storedContent(storedBytes.get())));
 
         mockMvc.perform(multipart(HttpMethod.PUT, PROFILE + "/image")
                         .file(new MockMultipartFile("file", "avatar.png", PNG, png()))
@@ -227,7 +229,7 @@ class CustomerProfileImageWebTests {
         var reference = new StoredObjectReference(image.getStorageObjectId(), "customer", "PROFILE_IMAGE",
                 owner.getAccountId());
         when(storage.find(reference)).thenReturn(Optional.of(ready(reference, bytes)));
-        when(storage.openReady(reference)).thenReturn(Optional.of(storedContent(bytes)));
+        when(storage.open(reference)).thenReturn(Optional.of(storedContent(bytes)));
 
         mockMvc.perform(get(url).with(customerJwt(owner.getAccountId(), anotherCustomer.getAccountId())))
                 .andExpect(status().isOk())

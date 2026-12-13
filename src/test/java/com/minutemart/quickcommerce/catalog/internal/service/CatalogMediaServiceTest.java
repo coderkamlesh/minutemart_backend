@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -54,16 +55,17 @@ class CatalogMediaServiceTest {
     @Test
     void reservesBeforeStagingAndUploadsBeforePublishing() throws IOException {
         var staged = attachment(CREATED_AT);
-        when(storage.reserve(any(StoreObjectCommand.class))).thenReturn(snapshot(StorageObjectStatus.PENDING));
         when(transactions.stage(eq(MediaOwnerType.SKU), eq(ownerId), eq(objectId), eq(KEY), any(),
                 eq("Front"), eq(2), eq(true))).thenReturn(staged);
-        when(storage.uploadReserved(eq(reference), any(InputStream.class))).thenAnswer(invocation -> {
+        when(storage.store(any(), any(), any())).thenAnswer(invocation -> {
+            Function<StoredObjectSnapshot, MediaAttachment> stage = invocation.getArgument(2);
+            assertThat(stage.apply(snapshot(StorageObjectStatus.PENDING))).isSameAs(staged);
             assertThat(staged.getState()).isEqualTo(MediaAttachmentState.STAGED);
             InputStream uploaded = invocation.getArgument(1);
             var decoded = ImageIO.read(uploaded);
             assertThat(decoded).isNotNull();
             assertThat(decoded.getRGB(0, 0)).isEqualTo(0xff154a70);
-            return snapshot(StorageObjectStatus.READY);
+            return staged;
         });
         when(transactions.publish(staged.getId())).thenAnswer(invocation -> {
             staged.publish(imageId);
@@ -78,7 +80,7 @@ class CatalogMediaServiceTest {
         var order = inOrder(transactions, storage);
         var reservation = ArgumentCaptor.forClass(StoreObjectCommand.class);
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(reservation.capture());
+        order.verify(storage).store(reservation.capture(), any(), any());
         StoreObjectCommand command = reservation.getValue();
         assertThat(command.ownerModule()).isEqualTo("catalog");
         assertThat(command.ownerType()).isEqualTo("SKU");
@@ -88,7 +90,6 @@ class CatalogMediaServiceTest {
         assertThat(command.requestFingerprint()).matches("[0-9a-f]{64}");
         order.verify(transactions).stage(MediaOwnerType.SKU, ownerId, objectId, KEY,
                 command.requestFingerprint(), "Front", 2, true);
-        order.verify(storage).uploadReserved(eq(reference), any(InputStream.class));
         order.verify(transactions).publish(staged.getId());
         verifyNoMoreInteractions(transactions, storage);
     }
@@ -97,7 +98,7 @@ class CatalogMediaServiceTest {
     void publishedReplayUsesSameIdentityForEquivalentMetadataWithoutWritingAgain() throws IOException {
         var published = attachment(CREATED_AT);
         published.publish(imageId);
-        when(storage.reserve(any(StoreObjectCommand.class))).thenReturn(snapshot(StorageObjectStatus.READY));
+        when(storage.store(any(), any(), any())).thenAnswer(stageWith(StorageObjectStatus.READY));
         when(transactions.stage(eq(MediaOwnerType.SKU), eq(ownerId), eq(objectId), eq(KEY), any(),
                 eq("Front"), eq(2), eq(true))).thenReturn(published);
 
@@ -111,12 +112,12 @@ class CatalogMediaServiceTest {
         var order = inOrder(transactions, storage);
         var reservations = ArgumentCaptor.forClass(StoreObjectCommand.class);
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(reservations.capture());
+        order.verify(storage).store(reservations.capture(), any(), any());
         StoreObjectCommand command = reservations.getValue();
         order.verify(transactions).stage(MediaOwnerType.SKU, ownerId, objectId, KEY,
                 command.requestFingerprint(), "Front", 2, true);
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(command);
+        order.verify(storage).store(eq(command), any(), any());
         order.verify(transactions).stage(MediaOwnerType.SKU, ownerId, objectId, KEY,
                 command.requestFingerprint(), "Front", 2, true);
         verifyNoMoreInteractions(transactions, storage);
@@ -126,8 +127,8 @@ class CatalogMediaServiceTest {
     void changedMetadataUnderSameKeyConflictsBeforeAnotherStageOrUpload() throws IOException {
         var published = attachment(CREATED_AT);
         published.publish(imageId);
-        when(storage.reserve(any(StoreObjectCommand.class)))
-                .thenReturn(snapshot(StorageObjectStatus.READY))
+        when(storage.store(any(), any(), any()))
+                .thenAnswer(stageWith(StorageObjectStatus.READY))
                 .thenThrow(MediaException.conflict());
         when(transactions.stage(eq(MediaOwnerType.SKU), eq(ownerId), eq(objectId), eq(KEY), any(),
                 eq("Front"), eq(2), eq(true))).thenReturn(published);
@@ -141,11 +142,11 @@ class CatalogMediaServiceTest {
         var order = inOrder(transactions, storage);
         var commands = ArgumentCaptor.forClass(StoreObjectCommand.class);
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(commands.capture());
+        order.verify(storage).store(commands.capture(), any(), any());
         order.verify(transactions).stage(eq(MediaOwnerType.SKU), eq(ownerId), eq(objectId), eq(KEY), any(),
                 eq("Front"), eq(2), eq(true));
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(commands.capture());
+        order.verify(storage).store(commands.capture(), any(), any());
         verifyNoMoreInteractions(transactions, storage);
         var observed = commands.getAllValues();
         assertThat(observed.get(1).idempotencyKey()).isEqualTo(observed.getFirst().idempotencyKey());
@@ -166,8 +167,8 @@ class CatalogMediaServiceTest {
 
     @Test
     void reservationsBeingDeletedOrAlreadyDeletedConflictBeforeStaging() throws IOException {
-        when(storage.reserve(any(StoreObjectCommand.class))).thenReturn(
-                snapshot(StorageObjectStatus.DELETE_PENDING), snapshot(StorageObjectStatus.DELETED));
+        when(storage.store(any(), any(), any())).thenAnswer(stageWith(StorageObjectStatus.DELETE_PENDING))
+                .thenAnswer(stageWith(StorageObjectStatus.DELETED));
         var metadata = new UploadSkuImageRequest(KEY, "Front", 2, true);
 
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -178,20 +179,23 @@ class CatalogMediaServiceTest {
 
         var order = inOrder(transactions, storage);
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(any(StoreObjectCommand.class));
+        order.verify(storage).store(any(StoreObjectCommand.class), any(), any());
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(any(StoreObjectCommand.class));
+        order.verify(storage).store(any(StoreObjectCommand.class), any(), any());
         verifyNoMoreInteractions(transactions, storage);
     }
 
     @Test
     void failedUploadDoesNotPublishOrRetireTheStagedAttachment() throws IOException {
         var staged = attachment(CREATED_AT);
-        when(storage.reserve(any(StoreObjectCommand.class))).thenReturn(snapshot(StorageObjectStatus.PENDING));
         when(transactions.stage(eq(MediaOwnerType.SKU), eq(ownerId), eq(objectId), eq(KEY), any(),
                 eq("Front"), eq(2), eq(true))).thenReturn(staged);
         var unavailable = new IllegalStateException("Storage unavailable");
-        when(storage.uploadReserved(eq(reference), any(InputStream.class))).thenThrow(unavailable);
+        when(storage.store(any(), any(), any())).thenAnswer(call -> {
+            Function<StoredObjectSnapshot, MediaAttachment> stage = call.getArgument(2);
+            assertThat(stage.apply(snapshot(StorageObjectStatus.PENDING))).isSameAs(staged);
+            throw unavailable;
+        });
 
         assertThatThrownBy(() -> service.upload(MediaOwnerType.SKU, ownerId, KEY, png(),
                 new UploadSkuImageRequest(KEY, "Front", 2, true))).isSameAs(unavailable);
@@ -199,10 +203,9 @@ class CatalogMediaServiceTest {
         assertThat(staged.getState()).isEqualTo(MediaAttachmentState.STAGED);
         var order = inOrder(transactions, storage);
         order.verify(transactions).authorize(MediaOwnerType.SKU, ownerId);
-        order.verify(storage).reserve(any(StoreObjectCommand.class));
+        order.verify(storage).store(any(StoreObjectCommand.class), any(), any());
         order.verify(transactions).stage(eq(MediaOwnerType.SKU), eq(ownerId), eq(objectId), eq(KEY), any(),
                 eq("Front"), eq(2), eq(true));
-        order.verify(storage).uploadReserved(eq(reference), any(InputStream.class));
         verifyNoMoreInteractions(transactions, storage);
     }
 
@@ -212,7 +215,7 @@ class CatalogMediaServiceTest {
         when(transactions.visible(MediaOwnerType.SKU, ownerId, imageId)).thenReturn(reference);
         when(storage.find(reference)).thenReturn(Optional.of(new StoredObjectSnapshot(
                 objectId, StorageObjectStatus.READY, PNG, (long) bytes.length, SHA256)));
-        when(storage.openReady(reference)).thenReturn(Optional.of(new StoredObjectContent(
+        when(storage.open(reference)).thenReturn(Optional.of(new StoredObjectContent(
                 new ByteArrayInputStream(bytes), PNG, bytes.length, SHA256)));
 
         var download = service.download(MediaOwnerType.SKU, ownerId, imageId);
@@ -229,7 +232,7 @@ class CatalogMediaServiceTest {
             assertThat(stream.readAllBytes()).containsExactly(bytes);
         }
         order.verify(transactions).visible(MediaOwnerType.SKU, ownerId, imageId);
-        order.verify(storage).openReady(reference);
+        order.verify(storage).open(reference);
         verifyNoMoreInteractions(transactions, storage);
     }
 
@@ -265,6 +268,13 @@ class CatalogMediaServiceTest {
 
     private MediaAttachment attachment(Instant createdAt) {
         return new MediaAttachment(MediaOwnerType.SKU, ownerId, objectId, KEY, SHA256, "Front", 2, true, createdAt);
+    }
+
+    private org.mockito.stubbing.Answer<MediaAttachment> stageWith(StorageObjectStatus status) {
+        return call -> {
+            Function<StoredObjectSnapshot, MediaAttachment> stage = call.getArgument(2);
+            return stage.apply(snapshot(status));
+        };
     }
 
     private StoredObjectSnapshot snapshot(StorageObjectStatus status) {

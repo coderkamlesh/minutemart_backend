@@ -8,8 +8,8 @@ import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
 import com.minutemart.quickcommerce.storage.api.StoreObjectCommand;
 import com.minutemart.quickcommerce.storage.internal.adapter.ObjectStorageAdapter;
 import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
+import com.minutemart.quickcommerce.storage.internal.entity.StorageObject;
 import com.minutemart.quickcommerce.storage.internal.exception.StorageException;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -19,6 +19,7 @@ import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * the short state transitions run in their own transactions via
  * {@link StorageObjectTransactionService}. Suspension does not close the
  * caller's transaction: callers must still not hold locks across storage
- * calls, and must consume {@code openReady} streams promptly.
+ * calls, and must consume {@code open} streams promptly.
  */
 @Service
 @RequiredArgsConstructor
@@ -48,31 +49,21 @@ public class StorageService implements StorageApi {
     private final StorageProperties properties;
 
     @Override
-    public StoredObjectSnapshot store(StoreObjectCommand command, InputStream content) {
+    public <T> T store(StoreObjectCommand command, InputStream content, Function<StoredObjectSnapshot, T> stage) {
         Objects.requireNonNull(command, "Store command is required.");
         Objects.requireNonNull(content, "Content stream is required.");
-        Instant now = Instant.now();
-        var reservation = reserveWithRetry(command, now);
-        return upload(reservation, content, command.contentType());
+        var reservation = reserveWithRetry(command, Instant.now());
+        T attachment = stage.apply(reservation.snapshot());
+        upload(reservation, content);
+        return attachment;
     }
 
-    @Override
-    public StoredObjectSnapshot reserve(StoreObjectCommand command) {
-        return reserveWithRetry(command, Instant.now()).snapshot();
-    }
-
-    @Override
-    public StoredObjectSnapshot uploadReserved(StoredObjectReference reference, InputStream content) {
-        var reservation = transactions.findReservation(reference).orElseThrow(StorageException::objectNotFound);
-        return upload(reservation, content, reservation.snapshot().contentType());
-    }
-
-    private StoredObjectSnapshot upload(
-            StorageObjectTransactionService.Reservation reservation, InputStream content, String contentType) {
-        if (reservation.status() == StorageObjectStatus.READY) {
-            return reservation.snapshot();
+    private void upload(StorageObjectTransactionService.Reservation reservation, InputStream content) {
+        var snapshot = reservation.snapshot();
+        if (snapshot.status() == StorageObjectStatus.READY) {
+            return;
         }
-        if (reservation.status() != StorageObjectStatus.PENDING) {
+        if (snapshot.status() != StorageObjectStatus.PENDING) {
             throw StorageException.invalidObjectState();
         }
 
@@ -82,26 +73,22 @@ public class StorageService implements StorageApi {
         StorageObjectTransactionService.AttemptClaim claim;
         try {
             claim = transactions.claimAttempt(
-                    reservation.id(), "objects/" + UUID.randomUUID(), UUID.randomUUID(),
+                    snapshot.id(), StorageObject.newObjectKey(), UUID.randomUUID(),
                     Instant.now().plus(properties.writeLease()), Instant.now());
         } catch (StorageException ex) {
             // The first writer may have completed after this replay read PENDING
             // but before it acquired the write-attempt lock.
-            var completed = transactions.findSnapshot(reservation.id())
-                    .filter(snapshot -> snapshot.status() == StorageObjectStatus.READY);
-            if (completed.isPresent()) { return completed.get(); }
+            var completed = transactions.findSnapshot(snapshot.id())
+                    .filter(current -> current.status() == StorageObjectStatus.READY);
+            if (completed.isPresent()) { return; }
             throw ex;
         }
         // A superseded previous attempt, if any, was recorded durably by
         // claimAttempt; StorageCleanupService deletes its blob.
 
         try {
-            adapter.put(bucket, claim.objectKey(), bytes, contentType);
-            adapter.head(bucket, claim.objectKey())
-                    .filter(metadata -> metadata.sizeBytes() == bytes.length)
-                    .orElseThrow(() -> StorageException.operationFailed(
-                            new IllegalStateException("Stored object verification failed.")));
-            return transactions.markReady(
+            adapter.put(bucket, claim.objectKey(), bytes, snapshot.contentType(), sha256);
+            transactions.markReady(
                     claim.id(), claim.attemptToken(), bytes.length, sha256, Instant.now());
         } catch (RuntimeException ex) {
             try {
@@ -121,23 +108,18 @@ public class StorageService implements StorageApi {
     }
 
     @Override
-    public boolean expirePending(StoredObjectReference reference) {
-        if (transactions.findReservation(reference).isEmpty()) { return false; }
-        return transactions.claimExpiredPending(reference.objectId(), Instant.now()).isPresent();
+    public Optional<StoredObjectContent> open(StoredObjectReference reference) {
+        return transactions.findReservation(reference)
+                .filter(stored -> stored.snapshot().status() == StorageObjectStatus.READY)
+                .map(stored -> {
+                    var metadata = stored.snapshot();
+                    return new StoredObjectContent(adapter.get(stored.bucket(), stored.objectKey()),
+                            metadata.contentType(), metadata.sizeBytes(), metadata.sha256());
+                });
     }
 
     @Override
-    public Optional<StoredObjectContent> openReady(StoredObjectReference reference) {
-        if (transactions.findReservation(reference).isEmpty()) { return Optional.empty(); }
-        return transactions.findReady(reference.objectId()).map(ready -> new StoredObjectContent(
-                adapter.get(ready.bucket(), ready.objectKey()),
-                ready.contentType(),
-                ready.sizeBytes(),
-                ready.sha256()));
-    }
-
-    @Override
-    public boolean requestDelete(StoredObjectReference reference) {
+    public boolean delete(StoredObjectReference reference) {
         if (transactions.findReservation(reference).isEmpty()) { return false; }
         UUID objectId = reference.objectId();
         Optional<StorageObjectTransactionService.StoredObjectRef> marked =
@@ -206,29 +188,19 @@ public class StorageService implements StorageApi {
         if ("oci".equalsIgnoreCase(properties.backend())) {
             return properties.oci().bucket();
         }
-        return "fake";
+        return "minutemart";
     }
 
     private byte[] readBounded(InputStream content) {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        long total = 0;
         try {
-            int read;
-            while ((read = content.read(buffer)) != -1) {
-                total += read;
-                if (total > properties.maxUploadBytes()) {
-                    throw StorageException.payloadTooLarge();
-                }
-                output.write(buffer, 0, read);
-            }
+            int limit = Math.toIntExact(properties.maxUploadBytes());
+            byte[] bytes = content.readNBytes(limit + 1);
+            if (bytes.length == 0) { throw StorageException.emptyContent(); }
+            if (bytes.length > limit) { throw StorageException.payloadTooLarge(); }
+            return bytes;
         } catch (IOException ex) {
             throw StorageException.operationFailed(ex);
         }
-        if (total == 0) {
-            throw StorageException.emptyContent();
-        }
-        return output.toByteArray();
     }
 
     private static String sha256Hex(byte[] bytes) {

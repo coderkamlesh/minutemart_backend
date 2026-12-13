@@ -36,3 +36,6 @@ build/
 src/main/resources/application-local.yaml
 src/main/resources/application-local.yml
 src/main/resources/application-local.properties
+
+### Local object storage ###
+/data/storage/

@@ -31,7 +31,7 @@ public class CatalogMediaService {
     public MediaAttachment upload(MediaOwnerType type, UUID ownerId, String key,
             InputStream input, UploadSkuImageRequest metadata) throws IOException {
         transactions.authorize(type, ownerId);
-        key = MediaUploadKey.normalize(key);
+        String normalizedKey = MediaUploadKey.normalize(key);
         String alt = metadata == null || metadata.altText() == null || metadata.altText().isBlank()
                 ? null : metadata.altText().trim();
         int order = metadata == null || metadata.displayOrder() == null ? 0 : metadata.displayOrder();
@@ -41,14 +41,15 @@ public class CatalogMediaService {
         String canonical = image.sourceSha256() + ":" + (alt == null ? -1 : alt.length()) + ":"
                 + (alt == null ? "" : alt) + ":" + order + ":" + primary;
         String fingerprint = ImageSanitizer.sha256(canonical.getBytes(StandardCharsets.UTF_8));
-        var reserved = storage.reserve(new StoreObjectCommand(
-                "catalog", type.name(), ownerId, image.contentType(), key, fingerprint));
-        if (reserved.status() != StorageObjectStatus.PENDING && reserved.status() != StorageObjectStatus.READY) {
-            throw MediaException.conflict();
-        }
-        var attachment = transactions.stage(type, ownerId, reserved.id(), key, fingerprint, alt, order, primary);
+        var command = new StoreObjectCommand(
+                "catalog", type.name(), ownerId, image.contentType(), normalizedKey, fingerprint);
+        var attachment = storage.store(command, new ByteArrayInputStream(image.bytes()), reserved -> {
+            if (reserved.status() != StorageObjectStatus.PENDING && reserved.status() != StorageObjectStatus.READY) {
+                throw MediaException.conflict();
+            }
+            return transactions.stage(type, ownerId, reserved.id(), normalizedKey, fingerprint, alt, order, primary);
+        });
         if (attachment.getState() != MediaAttachmentState.PUBLISHED) {
-            storage.uploadReserved(CatalogMediaTransactions.reference(attachment), new ByteArrayInputStream(image.bytes()));
             attachment = transactions.publish(attachment.getId());
         }
         return attachment;
@@ -62,7 +63,7 @@ public class CatalogMediaService {
                 .orElseThrow(MediaException::notFound);
         return new ImageDownload(object.contentType(), object.sizeBytes(), object.sha256(), () -> {
             var current = transactions.visible(type, ownerId, mediaId);
-            return storage.openReady(current).orElseThrow(MediaException::notFound).content();
+            return storage.open(current).orElseThrow(MediaException::notFound).content();
         });
     }
 

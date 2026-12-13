@@ -5,6 +5,7 @@ import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import java.nio.file.Path;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -19,6 +20,7 @@ public record StorageProperties(
         @NotNull Duration writeLease,
         @NotNull Duration cleanupDelay,
         @NotNull Duration retiredAttemptRetention,
+        @NotNull Path localRoot,
         @Valid Oci oci) {
 
     public record Oci(
@@ -35,9 +37,9 @@ public record StorageProperties(
         }
     }
 
-    @AssertTrue(message = "Storage backend must be 'fake' or 'oci'")
+    @AssertTrue(message = "Storage backend must be 'local' or 'oci'")
     public boolean isBackendValid() {
-        return backend != null && (backend.equalsIgnoreCase("fake") || backend.equalsIgnoreCase("oci"));
+        return backend != null && (backend.equalsIgnoreCase("local") || backend.equalsIgnoreCase("oci"));
     }
 
     @AssertTrue(message = "Storage durations must be positive")
@@ -48,7 +50,7 @@ public record StorageProperties(
 
     @AssertTrue(message = "OCI storage configuration is required when backend is 'oci'")
     public boolean isOciConfigValid() {
-        if (backend == null || backend.equalsIgnoreCase("fake")) {
+        if (backend == null || backend.equalsIgnoreCase("local")) {
             return true;
         }
         if (oci == null || isBlank(oci.region()) || isBlank(oci.namespace()) || isBlank(oci.bucket())

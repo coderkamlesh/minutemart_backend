@@ -47,14 +47,17 @@ import com.minutemart.quickcommerce.storage.api.StorageApi;
 import com.minutemart.quickcommerce.storage.api.StorageObjectStatus;
 import com.minutemart.quickcommerce.storage.api.StoreObjectCommand;
 import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
-import com.minutemart.quickcommerce.storage.internal.adapter.FakeObjectStorageAdapter;
+import com.minutemart.quickcommerce.storage.internal.adapter.LocalObjectStorageAdapter;
+import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
 import com.minutemart.quickcommerce.storage.internal.repository.StorageObjectRepository;
+import com.minutemart.quickcommerce.storage.internal.service.StorageObjectTransactionService;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -77,7 +80,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** Requires explicit dedicated PostgreSQL credentials; never falls back to the application database. */
 @SpringBootTest(properties = {
-        "storage.backend=fake",
+        "storage.backend=local",
+        "storage.local-root=./target/test-storage",
         "storage.cleanup-delay=PT24H",
         "spring.datasource.url=${MEDIA_TEST_DB_URL}",
         "spring.datasource.username=${MEDIA_TEST_DB_USERNAME}",
@@ -113,7 +117,9 @@ class ManagedMediaIntegrationTests {
     @Autowired private CustomerProfileImageTransactions profileTransactions;
     @Autowired private CustomerProfileImageReconciler profileReconciler;
     @Autowired private StorageApi storage;
-    @Autowired private FakeObjectStorageAdapter fakeStorage;
+    @Autowired private StorageProperties storageProperties;
+    @Autowired private StorageObjectTransactionService storageTransactions;
+    @Autowired private LocalObjectStorageAdapter localStorage;
 
     private Fixture fixture;
 
@@ -155,7 +161,7 @@ class ManagedMediaIntegrationTests {
                     FROM storage.retired_object_attempt attempt
                     JOIN fixture_objects obj ON obj.id = attempt.object_id
                     """, fixture.storageOwners());
-            objects.forEach(row -> fakeStorage.delete((String) row.get("bucket"), (String) row.get("object_key")));
+            objects.forEach(row -> localStorage.delete((String) row.get("bucket"), (String) row.get("object_key")));
 
             // Product deletion cascades only to the fixture SKUs and their images.
             jdbc.update("DELETE FROM catalog.product WHERE id = ?", fixture.productId());
@@ -206,7 +212,7 @@ class ManagedMediaIntegrationTests {
         var profileRef = CustomerProfileImageTransactions.reference(profile);
         var wrongScope = new StoredObjectReference(
                 profileRef.objectId(), profileRef.ownerModule(), profileRef.ownerType(), fixture.otherAccountId());
-        assertThat(storage.openReady(wrongScope)).isEmpty();
+        assertThat(storage.open(wrongScope)).isEmpty();
     }
 
     @Test
@@ -281,8 +287,8 @@ class ManagedMediaIntegrationTests {
         var profileRef = CustomerProfileImageTransactions.reference(profile);
 
         // Commit the blob and its READY row, but deliberately skip the publication transaction.
-        storage.uploadReserved(categoryRef, stream(sanitized));
-        storage.uploadReserved(profileRef, stream(sanitized));
+        completeUpload(categoryRef, stream(sanitized));
+        completeUpload(profileRef, stream(sanitized));
         makeStorageTtlPast(categoryRef, profileRef);
 
         assertStorage(categoryRef, StorageObjectStatus.READY);
@@ -315,6 +321,10 @@ class ManagedMediaIntegrationTests {
         assertStorage(categoryRef, StorageObjectStatus.PENDING);
         assertStorage(profileRef, StorageObjectStatus.PENDING);
 
+        // Exercise the storage cleanup job's expiry step only for this fixture.
+        storageTransactions.claimExpiredPending(categoryRef.objectId(), Instant.now());
+        storageTransactions.claimExpiredPending(profileRef.objectId(), Instant.now());
+
         reconcile();
 
         assertCatalogState(category, MediaAttachmentState.DELETED);
@@ -334,8 +344,8 @@ class ManagedMediaIntegrationTests {
 
         catalogMedia.clear(BRAND, fixture.brandId());
         profileMedia.clear(fixture.accountId());
-        storage.uploadReserved(brandRef, stream(sanitized));
-        storage.uploadReserved(profileRef, stream(sanitized));
+        completeUpload(brandRef, stream(sanitized));
+        completeUpload(profileRef, stream(sanitized));
 
         assertCatalogState(brand, MediaAttachmentState.DELETE_PENDING);
         assertProfileState(profile, ProfileImageState.DELETE_PENDING);
@@ -433,16 +443,29 @@ class ManagedMediaIntegrationTests {
     private MediaAttachment stageCatalog(MediaOwnerType type, UUID ownerId, String key, byte[] source) {
         var canonical = ImageSanitizer.sha256(source) + ":-1::0:false";
         var fingerprint = ImageSanitizer.sha256(canonical.getBytes(StandardCharsets.UTF_8));
-        var reservation = storage.reserve(new StoreObjectCommand(
+        var reservation = reserve(new StoreObjectCommand(
                 "catalog", type.name(), ownerId, "image/png", key, fingerprint));
-        return catalogTransactions.stage(type, ownerId, reservation.id(), key, fingerprint, null, 0, false);
+        return catalogTransactions.stage(type, ownerId, reservation.snapshot().id(), key, fingerprint, null, 0, false);
     }
 
     private ProfileImageAttachment stageProfile(String key, byte[] source) {
         var fingerprint = ImageSanitizer.sha256(source);
-        var reservation = storage.reserve(new StoreObjectCommand(
+        var reservation = reserve(new StoreObjectCommand(
                 "customer", "PROFILE_IMAGE", fixture.accountId(), "image/png", key, fingerprint));
-        return profileTransactions.stage(fixture.accountId(), reservation.id(), key, fingerprint);
+        return profileTransactions.stage(fixture.accountId(), reservation.snapshot().id(), key, fingerprint);
+    }
+
+    private StorageObjectTransactionService.Reservation reserve(StoreObjectCommand command) {
+        Instant now = Instant.now();
+        return storageTransactions.reserve(command, "minutemart", now, now.plus(storageProperties.pendingTtl()));
+    }
+
+    private void completeUpload(StoredObjectReference reference, ByteArrayInputStream bytes) {
+        var object = storedObjects.findById(reference.objectId()).orElseThrow();
+        var command = new StoreObjectCommand(reference.ownerModule(), reference.ownerType(), reference.ownerId(),
+                object.getContentType(), object.getIdempotencyKey(), object.getRequestFingerprint());
+        UUID stagedId = storage.store(command, bytes, reservation -> reservation.id());
+        assertThat(stagedId).isEqualTo(reference.objectId());
     }
 
     private void reconcile() {
@@ -468,7 +491,8 @@ class ManagedMediaIntegrationTests {
     private void assertStorage(StoredObjectReference reference, StorageObjectStatus status) {
         assertThat(storage.find(reference).orElseThrow().status()).isEqualTo(status);
         var stored = storedObjects.findById(reference.objectId()).orElseThrow();
-        assertThat(fakeStorage.head(stored.getBucket(), stored.getObjectKey()).isPresent())
+        assertThat(Files.isRegularFile(storageProperties.localRoot().resolve(stored.getBucket())
+                .resolve(stored.getObjectKey())))
                 .isEqualTo(status == StorageObjectStatus.READY);
     }
 

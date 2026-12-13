@@ -38,7 +38,6 @@ public class CatalogMediaReconciler {
     private void reconcile(MediaAttachment attachment) {
         var reference = CatalogMediaTransactions.reference(attachment);
         if (attachment.getState() == MediaAttachmentState.STAGED) {
-            storage.expirePending(reference);
             var object = storage.find(reference);
             if (object.isPresent() && object.get().status() == StorageObjectStatus.READY) {
                 transactions.publish(attachment.getId());
@@ -52,7 +51,7 @@ public class CatalogMediaReconciler {
                 return;
             }
         }
-        boolean deleted = storage.find(reference).isEmpty() || storage.requestDelete(reference);
+        boolean deleted = storage.find(reference).isEmpty() || storage.delete(reference);
         transactions.reschedule(attachment.getId(), Instant.now().plus(Duration.ofMinutes(5)), deleted);
     }
 }
