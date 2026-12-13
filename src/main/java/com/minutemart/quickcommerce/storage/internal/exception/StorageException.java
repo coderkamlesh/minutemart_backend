@@ -32,7 +32,7 @@ public class StorageException extends BusinessException {
     }
 
     public static StorageException payloadTooLarge() {
-        return new StorageException(HttpStatus.PAYLOAD_TOO_LARGE, StorageErrorCode.PAYLOAD_TOO_LARGE);
+        return new StorageException(HttpStatus.CONTENT_TOO_LARGE, StorageErrorCode.PAYLOAD_TOO_LARGE);
     }
 
     public static StorageException operationFailed(Throwable cause) {
