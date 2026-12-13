@@ -147,6 +147,19 @@ public class StorageObjectTransactionService {
                 saved.getId(), saved.getBucket(), saved.getObjectKey(), attemptToken);
     }
 
+    /** Returns whether the caller can safely delete its attempt key after a failed write. */
+    public boolean failAttempt(UUID objectId, UUID attemptToken, Instant now) {
+        StorageObject object = loadForUpdate(objectId);
+        if (object.releaseFailedAttempt(attemptToken, now)) {
+            retiredAttemptRepository.saveAndFlush(new RetiredObjectAttempt(
+                    objectId, object.getBucket(), object.getObjectKey(), now));
+            return true;
+        }
+        // A commit error can be ambiguous: never compensate a published write.
+        return object.getStatus() != StorageObjectStatus.READY
+                || !attemptToken.equals(object.getAttemptToken());
+    }
+
     public StoredObjectSnapshot markReady(
             UUID objectId, UUID attemptToken, long sizeBytes, String sha256, Instant now) {
         StorageObject object = loadForUpdate(objectId);
@@ -265,11 +278,14 @@ public class StorageObjectTransactionService {
                 .toList();
     }
 
-    public void rescheduleRetiredAttempt(UUID attemptId, Instant now, Duration delay, boolean deleted) {
+    public void recordRetiredDelete(UUID attemptId, Instant now, Duration delay, Duration retention, boolean deleted) {
         retiredAttemptRepository.findById(attemptId)
                 .ifPresent(attempt -> {
-                    attempt.recheckLater(now, delay, deleted);
-                    retiredAttemptRepository.saveAndFlush(attempt);
+                    if (attempt.recordDeleteResult(now, delay, retention, deleted)) {
+                        retiredAttemptRepository.delete(attempt);
+                    } else {
+                        retiredAttemptRepository.saveAndFlush(attempt);
+                    }
                 });
     }
 

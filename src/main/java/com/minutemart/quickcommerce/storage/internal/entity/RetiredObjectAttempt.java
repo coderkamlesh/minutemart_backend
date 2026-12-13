@@ -3,6 +3,7 @@ package com.minutemart.quickcommerce.storage.internal.entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -25,7 +26,7 @@ import lombok.NoArgsConstructor;
 public class RetiredObjectAttempt {
 
     @Id
-    @GeneratedValue(strategy = jakarta.persistence.GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
@@ -55,15 +56,16 @@ public class RetiredObjectAttempt {
         this.nextCheckAt = now;
     }
 
-    public void markDeleted(Instant now) {
-        if (deletedAt == null) {
-            this.deletedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    public boolean recordDeleteResult(Instant now, Duration delay, Duration retention, boolean deleted) {
+        if (deleted && deletedAt == null) {
+            deletedAt = Objects.requireNonNull(now, "Timestamp is required.");
         }
-    }
-
-    public void recheckLater(Instant now, Duration delay, boolean deleted) {
-        if (deleted) { markDeleted(now); }
+        // A final successful delete covers writes that arrived after the first delete.
+        if (deleted && !now.isBefore(deletedAt.plus(retention))) {
+            return true;
+        }
         this.nextCheckAt = now.plus(delay);
+        return false;
     }
 
     private static String requireText(String value, String field) {

@@ -98,6 +98,30 @@ class StorageObjectTransactionServiceTest {
     }
 
     @Test
+    void failedAttemptAllowsImmediateRetryAndLateFailureCannotReleaseTheNewLease() {
+        var object = pendingObject();
+        UUID failed = UUID.randomUUID();
+        UUID retry = UUID.randomUUID();
+        object.claimAttempt("objects/failed", failed, NOW.plusSeconds(30), NOW);
+        when(repository.findByIdForUpdate(objectId)).thenReturn(Optional.of(object));
+        when(repository.saveAndFlush(object)).thenReturn(object);
+
+        assertThat(transactions.failAttempt(objectId, failed, NOW)).isTrue();
+        assertThat(object.getAttemptToken()).isNull();
+        assertThat(object.getAttemptExpiresAt()).isNull();
+        transactions.claimAttempt(objectId, "objects/retry", retry, NOW.plusSeconds(30), NOW);
+        transactions.failAttempt(objectId, failed, NOW);
+
+        assertThat(object.getAttemptToken()).isEqualTo(retry);
+        assertThat(transactions.markReady(objectId, retry, 3, SHA256, NOW).status())
+                .isEqualTo(StorageObjectStatus.READY);
+        assertThat(transactions.failAttempt(objectId, retry, NOW)).isFalse();
+        var retired = ArgumentCaptor.forClass(RetiredObjectAttempt.class);
+        verify(retiredRepository).saveAndFlush(retired.capture());
+        assertThat(retired.getValue().getObjectKey()).isEqualTo("objects/failed");
+    }
+
+    @Test
     void expiredLeaseIsRetiredAndOnlyReplacementTokenCanPublishReady() {
         var object = pendingObject();
         UUID staleToken = UUID.randomUUID();

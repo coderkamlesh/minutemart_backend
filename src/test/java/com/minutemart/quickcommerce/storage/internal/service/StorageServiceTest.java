@@ -40,7 +40,7 @@ class StorageServiceTest {
     private static final byte[] CONTENT = {'a', 'b', 'c'};
     private static final String SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static final StorageProperties PROPERTIES = new StorageProperties(
-            "fake", 3, Duration.ofHours(1), Duration.ofMinutes(10), Duration.ofMinutes(5), null);
+            "fake", 3, Duration.ofHours(1), Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofHours(1), null);
 
     private final UUID objectId = UUID.randomUUID();
     private final UUID ownerId = UUID.randomUUID();
@@ -258,6 +258,7 @@ class StorageServiceTest {
     }
 
     private void givenClaim() {
+        when(transactions.failAttempt(eq(objectId), eq(token), any())).thenReturn(true);
         when(transactions.claimAttempt(eq(objectId), any(), any(), any(), any()))
                 .thenReturn(new AttemptClaim(objectId, BUCKET, KEY, token));
     }

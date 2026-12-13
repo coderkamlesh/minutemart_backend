@@ -55,15 +55,16 @@ public class StorageCleanupService {
 
     private void deleteRetiredAttempts() {
         for (var retired : transactions.findPendingRetiredAttempts(BATCH_SIZE)) {
+            boolean deleted = false;
             try {
                 adapter.delete(retired.bucket(), retired.objectKey());
+                deleted = true;
             } catch (StorageException ex) {
                 log.warn("Retired attempt delete failed for attempt {}; will retry later",
                         retired.id(), ex);
-                transactions.rescheduleRetiredAttempt(retired.id(), Instant.now(), properties.cleanupDelay(), false);
-                continue;
             }
-            transactions.rescheduleRetiredAttempt(retired.id(), Instant.now(), properties.cleanupDelay(), true);
+            transactions.recordRetiredDelete(retired.id(), Instant.now(), properties.cleanupDelay(),
+                    properties.retiredAttemptRetention(), deleted);
         }
     }
 

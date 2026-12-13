@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -22,7 +23,7 @@ import lombok.NoArgsConstructor;
 public class StorageObject {
 
     @Id
-    @GeneratedValue(strategy = jakarta.persistence.GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
@@ -111,6 +112,16 @@ public class StorageObject {
         this.attemptExpiresAt =
                 Objects.requireNonNull(attemptExpiresAt, "Attempt expiry is required.");
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    }
+
+    public boolean releaseFailedAttempt(UUID token, Instant now) {
+        if (status != StorageObjectStatus.PENDING || token == null || !token.equals(attemptToken)) {
+            return false;
+        }
+        attemptToken = null;
+        attemptExpiresAt = null;
+        updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+        return true;
     }
 
     public void markReady(long sizeBytes, String sha256, UUID attemptToken, Instant now) {

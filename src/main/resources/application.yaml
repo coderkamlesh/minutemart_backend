@@ -54,6 +54,7 @@ storage:
   pending-ttl: ${STORAGE_PENDING_TTL:24h}
   write-lease: ${STORAGE_WRITE_LEASE:5m}
   cleanup-delay: ${STORAGE_CLEANUP_DELAY:PT5M}
+  retired-attempt-retention: ${STORAGE_RETIRED_ATTEMPT_RETENTION:1h}
   oci:
     region: ${STORAGE_OCI_REGION:}
     namespace: ${STORAGE_OCI_NAMESPACE:}

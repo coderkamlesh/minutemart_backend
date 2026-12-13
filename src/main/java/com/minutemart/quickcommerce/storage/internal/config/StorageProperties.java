@@ -18,6 +18,7 @@ public record StorageProperties(
         @NotNull Duration pendingTtl,
         @NotNull Duration writeLease,
         @NotNull Duration cleanupDelay,
+        @NotNull Duration retiredAttemptRetention,
         @Valid Oci oci) {
 
     public record Oci(
@@ -41,7 +42,8 @@ public record StorageProperties(
 
     @AssertTrue(message = "Storage durations must be positive")
     public boolean isDurationsValid() {
-        return isPositive(pendingTtl) && isPositive(writeLease) && isPositive(cleanupDelay);
+        return isPositive(pendingTtl) && isPositive(writeLease) && isPositive(cleanupDelay)
+                && isPositive(retiredAttemptRetention);
     }
 
     @AssertTrue(message = "OCI storage configuration is required when backend is 'oci'")

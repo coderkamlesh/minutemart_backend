@@ -3,6 +3,7 @@ package com.minutemart.quickcommerce.storage.internal.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +24,29 @@ import org.springframework.test.util.ReflectionTestUtils;
 class StorageCleanupServiceTest {
 
     @Test
+    void retentionStartsAtFirstSuccessAndRequiresSuccessfulFinalDelete() {
+        var retiredRepository = mock(RetiredObjectAttemptRepository.class);
+        var transactions = new StorageObjectTransactionService(
+                mock(StorageObjectRepository.class), retiredRepository, mock(EntityManager.class));
+        UUID id = UUID.randomUUID();
+        var retired = new RetiredObjectAttempt(UUID.randomUUID(), "fake", "objects/old", Instant.EPOCH);
+        when(retiredRepository.findById(id)).thenReturn(Optional.of(retired));
+        Duration delay = Duration.ofMinutes(5);
+        Duration retention = Duration.ofHours(1);
+        Instant first = Instant.EPOCH.plus(Duration.ofDays(2));
+        Instant deadline = first.plus(retention);
+
+        transactions.recordRetiredDelete(id, first, delay, retention, true);
+        transactions.recordRetiredDelete(id, deadline.minusSeconds(1), delay, retention, true);
+        transactions.recordRetiredDelete(id, deadline, delay, retention, false);
+        verify(retiredRepository, never()).delete(retired);
+        assertThat(retired.getNextCheckAt()).isEqualTo(deadline.plus(delay));
+
+        transactions.recordRetiredDelete(id, deadline.plus(delay), delay, retention, true);
+        verify(retiredRepository).delete(retired);
+    }
+
+    @Test
     void rechecksMissingRetiredKeyAndDeletesALateWriteWithoutTouchingTheWinningKey() {
         var storageRepository = mock(StorageObjectRepository.class);
         var retiredRepository = mock(RetiredObjectAttemptRepository.class);
@@ -31,7 +55,7 @@ class StorageCleanupServiceTest {
         var adapter = new FakeObjectStorageAdapter();
         Duration cleanupDelay = Duration.ofMinutes(5);
         var cleanup = new StorageCleanupService(transactions, adapter, new StorageProperties(
-                "fake", 100, Duration.ofHours(1), Duration.ofMinutes(10), cleanupDelay, null));
+                "fake", 100, Duration.ofHours(1), Duration.ofMinutes(10), cleanupDelay, Duration.ofHours(1), null));
         UUID attemptId = UUID.randomUUID();
         String bucket = "fake";
         String retiredKey = "objects/retired";

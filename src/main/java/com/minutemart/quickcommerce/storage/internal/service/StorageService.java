@@ -103,10 +103,14 @@ public class StorageService implements StorageApi {
                             new IllegalStateException("Stored object verification failed.")));
             return transactions.markReady(
                     claim.id(), claim.attemptToken(), bytes.length, sha256, Instant.now());
-        } catch (StorageException ex) {
-            // The fenced write lost (cleanup/another attempt won) or failed:
-            // remove this attempt's blob so it cannot become an orphan.
-            deleteQuietly(bucket, claim.objectKey());
+        } catch (RuntimeException ex) {
+            try {
+                if (transactions.failAttempt(claim.id(), claim.attemptToken(), Instant.now())) {
+                    deleteQuietly(bucket, claim.objectKey());
+                }
+            } catch (RuntimeException recoveryFailure) {
+                ex.addSuppressed(recoveryFailure);
+            }
             throw ex;
         }
     }
@@ -193,7 +197,7 @@ public class StorageService implements StorageApi {
         try {
             adapter.delete(bucket, objectKey);
         } catch (StorageException ex) {
-            log.warn("Compensating delete failed for object key {}; cleanup may not retry it",
+            log.warn("Compensating delete failed for object key {}; deferred to cleanup",
                     objectKey, ex);
         }
     }

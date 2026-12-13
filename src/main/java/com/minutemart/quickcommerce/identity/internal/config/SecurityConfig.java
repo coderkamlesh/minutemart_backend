@@ -5,7 +5,6 @@ import com.minutemart.quickcommerce.identity.internal.web.SecurityErrorWriter;
 import com.minutemart.quickcommerce.shared.response.CommonErrorCode;
 import java.util.List;
 import java.util.Set;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,7 +22,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(SecurityProperties.class)
 public class SecurityConfig {
 
     @Bean
