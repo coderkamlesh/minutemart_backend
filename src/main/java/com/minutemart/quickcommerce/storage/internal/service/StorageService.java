@@ -8,6 +8,7 @@ import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
 import com.minutemart.quickcommerce.storage.api.StoreObjectCommand;
 import com.minutemart.quickcommerce.storage.internal.adapter.ObjectStorageAdapter;
 import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
+import com.minutemart.quickcommerce.storage.internal.enums.StorageBackend;
 import com.minutemart.quickcommerce.storage.internal.entity.StorageObject;
 import com.minutemart.quickcommerce.storage.internal.exception.StorageException;
 import java.io.IOException;
@@ -185,7 +186,7 @@ public class StorageService implements StorageApi {
     }
 
     private String bucketName() {
-        if ("oci".equalsIgnoreCase(properties.backend())) {
+        if (properties.backend() == StorageBackend.OCI) {
             return properties.oci().bucket();
         }
         return "minutemart";

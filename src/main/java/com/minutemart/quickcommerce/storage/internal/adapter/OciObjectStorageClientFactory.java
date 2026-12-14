@@ -23,13 +23,14 @@ public class OciObjectStorageClientFactory {
     }
 
     private AbstractAuthenticationDetailsProvider authenticationProvider(StorageProperties.Oci.Auth auth) {
-        String mode = auth.mode();
-        if (mode.equalsIgnoreCase("instance-principal")) {
-            return InstancePrincipalsAuthenticationDetailsProvider.builder().build();
-        }
-        if (mode.equalsIgnoreCase("resource-principal")) {
-            return ResourcePrincipalAuthenticationDetailsProvider.builder().build();
-        }
+        return switch (auth.mode()) {
+            case INSTANCE_PRINCIPAL -> InstancePrincipalsAuthenticationDetailsProvider.builder().build();
+            case RESOURCE_PRINCIPAL -> ResourcePrincipalAuthenticationDetailsProvider.builder().build();
+            case CONFIG_FILE -> configFileProvider(auth);
+        };
+    }
+
+    private ConfigFileAuthenticationDetailsProvider configFileProvider(StorageProperties.Oci.Auth auth) {
         try {
             if (auth.configFilePath() == null || auth.configFilePath().isBlank()) {
                 return new ConfigFileAuthenticationDetailsProvider(auth.profile());

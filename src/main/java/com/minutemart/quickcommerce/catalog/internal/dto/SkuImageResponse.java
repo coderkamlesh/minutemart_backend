@@ -1,6 +1,7 @@
 package com.minutemart.quickcommerce.catalog.internal.dto;
 
 import com.minutemart.quickcommerce.catalog.internal.entity.SkuImage;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import java.util.UUID;
 import lombok.Builder;
 
@@ -12,10 +13,10 @@ public record SkuImageResponse(
         int displayOrder,
         boolean isPrimary) {
 
-    public static SkuImageResponse from(SkuImage image) {
+    public static SkuImageResponse from(SkuImage image, MediaUrlResolver urls) {
         return SkuImageResponse.builder()
                 .id(image.getId())
-                .imageUrl(image.getImageUrl())
+                .imageUrl(urls.publicUrl(image.getImageUrl()))
                 .altText(image.getAltText())
                 .displayOrder(image.getDisplayOrder())
                 .isPrimary(image.isPrimaryImage())

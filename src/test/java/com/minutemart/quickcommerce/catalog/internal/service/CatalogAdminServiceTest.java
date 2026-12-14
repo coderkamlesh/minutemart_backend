@@ -30,6 +30,8 @@ import com.minutemart.quickcommerce.catalog.internal.repository.CategoryReposito
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
+import com.minutemart.quickcommerce.shared.media.MediaTestSettings;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
@@ -66,7 +68,26 @@ class CatalogAdminServiceTest {
                 productSkuRepository,
                 skuImageRepository,
                 eventPublisher,
-                mock(CatalogMediaLifecycle.class));
+                mock(CatalogMediaLifecycle.class),
+                new MediaUrlResolver(MediaTestSettings.CDN));
+    }
+
+    @Test
+    void echoingCurrentCdnUrlKeepsManagedCategoryAttachment() {
+        UUID id = UUID.randomUUID();
+        UUID attachment = UUID.randomUUID();
+        Category category = new Category(null, "Dairy", "dairy", null, null, 0, CatalogStatus.ACTIVE, Instant.now());
+        ReflectionTestUtils.setField(category, "id", id);
+        category.attachImage(attachment, Instant.now());
+        when(categoryRepository.findByIdForUpdate(id)).thenReturn(Optional.of(category));
+        when(categoryRepository.saveAndFlush(category)).thenReturn(category);
+        String path = category.getImageUrl();
+        String url = "https://cdn.example.org" + path;
+        var request = UpsertCategoryRequest.builder().name("Milk").slug("milk").imageUrl(url).build();
+
+        assertThat(service.updateCategory(id, request).imageUrl()).isEqualTo(url);
+        assertThat(category.getImageUrl()).isEqualTo(path);
+        assertThat(category.getMediaAttachmentId()).isEqualTo(attachment);
     }
 
     @Test

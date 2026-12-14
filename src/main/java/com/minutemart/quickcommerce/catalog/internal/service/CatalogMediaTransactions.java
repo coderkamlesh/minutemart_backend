@@ -1,8 +1,8 @@
 package com.minutemart.quickcommerce.catalog.internal.service;
 
 import com.minutemart.quickcommerce.catalog.api.SkuStatus;
-import com.minutemart.quickcommerce.catalog.internal.dto.CategoryResponse;
 import com.minutemart.quickcommerce.catalog.internal.dto.BrandResponse;
+import com.minutemart.quickcommerce.catalog.internal.dto.CategoryResponse;
 import com.minutemart.quickcommerce.catalog.internal.dto.SkuImageResponse;
 import com.minutemart.quickcommerce.catalog.internal.entity.MediaAttachment;
 import com.minutemart.quickcommerce.catalog.internal.enums.CatalogStatus;
@@ -10,12 +10,13 @@ import com.minutemart.quickcommerce.catalog.internal.enums.MediaAttachmentState;
 import com.minutemart.quickcommerce.catalog.internal.enums.MediaOwnerType;
 import com.minutemart.quickcommerce.catalog.internal.enums.ProductStatus;
 import com.minutemart.quickcommerce.catalog.internal.exception.CatalogException;
-import com.minutemart.quickcommerce.catalog.internal.repository.MediaAttachmentRepository;
-import com.minutemart.quickcommerce.catalog.internal.repository.CategoryRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.BrandRepository;
+import com.minutemart.quickcommerce.catalog.internal.repository.CategoryRepository;
+import com.minutemart.quickcommerce.catalog.internal.repository.MediaAttachmentRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
 import com.minutemart.quickcommerce.shared.media.MediaException;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -38,6 +39,7 @@ public class CatalogMediaTransactions {
     private final CatalogAdminService admin;
     private final CatalogMediaLifecycle lifecycle;
     private final EntityManager entityManager;
+    private final MediaUrlResolver urls;
 
     public void authorize(MediaOwnerType type, UUID ownerId) { lockOwner(type, ownerId); }
 
@@ -110,17 +112,17 @@ public class CatalogMediaTransactions {
 
     @Transactional(readOnly = true)
     public CategoryResponse categoryResponse(UUID id) {
-        return CategoryResponse.from(categories.findById(id).orElseThrow(CatalogException::categoryNotFound));
+        return CategoryResponse.from(categories.findById(id).orElseThrow(CatalogException::categoryNotFound), urls);
     }
 
     @Transactional(readOnly = true)
     public BrandResponse brandResponse(UUID id) {
-        return BrandResponse.from(brands.findById(id).orElseThrow(CatalogException::brandNotFound));
+        return BrandResponse.from(brands.findById(id).orElseThrow(CatalogException::brandNotFound), urls);
     }
 
     @Transactional(readOnly = true)
     public SkuImageResponse imageResponse(UUID skuId, UUID imageId) {
-        return SkuImageResponse.from(images.findByIdAndSkuId(imageId, skuId).orElseThrow(CatalogException::skuImageNotFound));
+        return SkuImageResponse.from(images.findByIdAndSkuId(imageId, skuId).orElseThrow(CatalogException::skuImageNotFound), urls);
     }
 
     public void reschedule(UUID id, Instant nextAttempt, boolean deleted) {

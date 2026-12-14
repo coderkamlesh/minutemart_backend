@@ -1,5 +1,7 @@
-Seller
+Seller (V13, V18)
 ├── id
+├── owner_account_id (unique)
+├── seller_code (unique)
 ├── legal_name
 ├── display_name
 ├── seller_type
@@ -8,60 +10,142 @@ Seller
 ├── contact_email
 ├── contact_phone
 ├── status
-└── approved_at
+├── submitted_at
+├── approved_by
+├── approved_at
+├── rejection_reason
+├── rejected_by / rejected_at
+├── suspended_by / suspended_at / suspension_reason
+├── reactivated_by / reactivated_at
+├── food_supplier / business_registration_required (null until classified)
+├── created_at
+├── updated_at
+└── version
 
-SellerMember
+SellerStatusHistory (V18)
 ├── id
 ├── seller_id
-├── account_id
-├── designation
-└── status
+├── previous_status
+├── new_status
+├── changed_by (account ID)
+├── reason (required for rejection and suspension)
+├── created_at
+└── seller_version (unique within a seller)
 
-SellerAddress
+Transitions: DRAFT → PENDING_VERIFICATION → APPROVED or REJECTED;
+REJECTED → DRAFT; APPROVED → SUSPENDED → APPROVED.
+Approval and reactivation require current KYC, bank verification and an active agreement.
+
+SellerAddress (V14)
 ├── id
 ├── seller_id
-├── address_type
+├── address_type (REGISTERED, BILLING, PICKUP, RETURN)
 ├── address_line_1
 ├── address_line_2
 ├── city
 ├── state
 ├── postal_code
-└── country_code
+├── country_code
+├── is_default (one per seller and address type)
+├── created_at
+├── updated_at
+└── version
 
-SellerDocument
+REGISTERED and BILLING are singletons. Without BILLING, use REGISTERED for billing.
+
+SellerDocument (V15)
 ├── id
 ├── seller_id
 ├── document_type
 ├── document_number
-├── document_url
-├── verification_status
-└── expires_at
+├── storage_object_id (private object scoped by seller and document type)
+├── idempotency_key
+├── fingerprint
+├── state (STAGED, ACTIVE, DELETE_PENDING, DELETED)
+├── verification_status (PENDING, VERIFIED, REJECTED)
+├── reviewed_by
+├── reviewed_at
+├── rejection_reason
+├── expires_at
+├── created_at
+├── updated_at
+├── retry_at
+└── version
 
-SellerBankAccount
+One active document and at most one staged replacement per seller and document type.
+A replacement always starts pending review. Expired documents do not count toward approval.
+
+SellerBankAccount (V16)
 ├── id
-├── seller_id
+├── seller_id (unique)
 ├── beneficiary_name
-├── account_number_encrypted
+├── account_number_encrypted (Base64 nonce, ciphertext and GCM tag)
+├── account_number_last_four
+├── account_type (SAVINGS, CURRENT)
 ├── ifsc_code
-└── verification_status
+├── verification_status (PENDING, VERIFIED, REJECTED)
+├── verified_document_id (active verified CANCELLED_CHEQUE)
+├── reviewed_by
+├── reviewed_at
+├── rejection_reason
+├── created_at
+├── updated_at
+└── version
 
-SellerAgreement
+Bank account updates and retirement of the linked cheque invalidate verification.
+Only the owner can modify the account while the seller is in DRAFT.
+
+SellerAgreement (V17)
 ├── id
 ├── seller_id
-├── agreement_type
-├── commission_rate
+├── agreement_number (unique)
 ├── payment_cycle_days
-├── effective_from
-├── effective_until
-└── status
+├── payment_due_basis (GOODS_ACCEPTANCE, INVOICE_RECEIPT)
+├── ownership_transfer_point (GOODS_ACCEPTANCE, GOODS_RECEIPT)
+├── effective_from / effective_until (inclusive India business dates)
+├── storage_object_id (private PDF)
+├── status (DRAFT, PENDING_ACCEPTANCE, ACCEPTED, REJECTED, TERMINATED)
+├── created_by / created_at / updated_at / sent_at
+├── accepted_by / accepted_at
+├── rejected_by / rejected_at / rejection_reason
+├── terminated_by / terminated_at / termination_reason
+└── version
 
-SellerListing
+AgreementPdfWork (V17)
+├── storage_object_id
+├── agreement_id
+├── staging (true: publish upload; false: delete retired draft PDF)
+└── retry_at
+
+Only accepted agreements within their dates are active. Acceptance is serialized
+per seller. Sent PDFs and terms are immutable; revisions require a new draft.
+
+SellerListing (V19)
 ├── id
-├── seller_id
-├── sku_id
+├── seller_id / sku_id (unique pair; catalog ID only)
 ├── seller_sku_code
-├── supply_price
-├── minimum_order_quantity
+├── proposed_supply_price / approved_supply_price (INR per catalog pack)
+├── price_revision_pending
+├── currency
+├── minimum_order_quantity (packs)
 ├── lead_time_days
-├── status
-└── approved_at
+├── status (DRAFT, PENDING_APPROVAL, ACTIVE, REJECTED, INACTIVE)
+├── created_by / created_by_type (SELLER or ADMIN)
+├── approved_by / approved_at
+├── rejection_reason / deactivation_reason
+├── created_at / updated_at
+└── version
+
+SellerListingHistory (V19)
+├── id
+├── listing_id / listing_version (unique pair)
+├── action / status
+├── seller_sku_code
+├── proposed_supply_price / approved_supply_price / currency
+├── minimum_order_quantity / lead_time_days
+├── changed_by / actor_type
+├── reason
+└── created_at
+
+Only the approved price is usable for purchases. Price proposals do not replace it until approval.
+Warehouse owns future order snapshots; seller does not store purchase orders.

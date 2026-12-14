@@ -31,6 +31,7 @@ import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuReposi
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuAttributeRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuBarcodeRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,18 +66,19 @@ public class CatalogQueryService implements CatalogSkuApi {
     private final SkuAttributeRepository skuAttributeRepository;
     private final AttributeDefinitionRepository attributeDefinitionRepository;
     private final ProductComplianceRepository productComplianceRepository;
+    private final MediaUrlResolver urls;
 
     public List<CategoryResponse> listActiveCategories() {
         return categoryRepository.findAllByStatusOrderByDisplayOrderAscNameAsc(CatalogStatus.ACTIVE)
                 .stream()
-                .map(CategoryResponse::from)
+                .map(item -> CategoryResponse.from(item, urls))
                 .toList();
     }
 
     public List<BrandResponse> listActiveBrands() {
         return brandRepository.findAllByStatusOrderByNameAsc(CatalogStatus.ACTIVE)
                 .stream()
-                .map(BrandResponse::from)
+                .map(item -> BrandResponse.from(item, urls))
                 .toList();
     }
 
@@ -237,7 +239,7 @@ public class CatalogQueryService implements CatalogSkuApi {
                 .stream()
                 .collect(Collectors.groupingBy(
                         SkuImage::getSkuId,
-                        Collectors.mapping(SkuImageResponse::from, Collectors.toList())));
+                        Collectors.mapping(item -> SkuImageResponse.from(item, urls), Collectors.toList())));
 
         Map<UUID, List<SkuBarcodeResponse>> barcodesBySku = skuBarcodeRepository
                 .findAllBySkuIdInOrderByCreatedAtAsc(skuIds)

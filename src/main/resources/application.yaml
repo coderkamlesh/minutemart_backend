@@ -48,23 +48,29 @@ customer:
   address:
     max-per-customer: 15
 
+seller:
+  bank:
+    encryption-key: ${SELLER_BANK_ENCRYPTION_KEY}
+
 storage:
-  backend: ${STORAGE_BACKEND:local}
-  local-root: ${STORAGE_LOCAL_ROOT:./data/storage}
-  max-upload-bytes: ${STORAGE_MAX_UPLOAD_BYTES:10485760}
-  pending-ttl: ${STORAGE_PENDING_TTL:24h}
-  write-lease: ${STORAGE_WRITE_LEASE:5m}
-  cleanup-delay: ${STORAGE_CLEANUP_DELAY:PT5M}
-  retired-attempt-retention: ${STORAGE_RETIRED_ATTEMPT_RETENTION:1h}
+  backend: ${STORAGE_BACKEND}
+  local-root: ${STORAGE_LOCAL_ROOT:}
+  max-upload-bytes: ${STORAGE_MAX_UPLOAD_BYTES}
+  pending-ttl: ${STORAGE_PENDING_TTL}
+  write-lease: ${STORAGE_WRITE_LEASE}
+  cleanup-delay: ${STORAGE_CLEANUP_DELAY}
+  retired-attempt-retention: ${STORAGE_RETIRED_ATTEMPT_RETENTION}
   oci:
-    region: ${STORAGE_OCI_REGION:}
-    namespace: ${STORAGE_OCI_NAMESPACE:}
-    bucket: ${STORAGE_OCI_BUCKET:}
-    endpoint: ${STORAGE_OCI_ENDPOINT:}
     auth:
-      mode: ${STORAGE_OCI_AUTH_MODE:config-file}
       config-file-path: ${STORAGE_OCI_CONFIG_FILE_PATH:}
-      profile: ${STORAGE_OCI_PROFILE:DEFAULT}
+
+media:
+  cdn:
+    enabled: ${MEDIA_CDN_ENABLED}
+    base-url: ${MEDIA_CDN_BASE_URL:}
+  cache:
+    browser-ttl: ${MEDIA_BROWSER_CACHE_TTL}
+    shared-ttl: ${MEDIA_SHARED_CACHE_TTL}
 
 management:
   endpoints:

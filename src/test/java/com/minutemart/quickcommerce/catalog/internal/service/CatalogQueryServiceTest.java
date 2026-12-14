@@ -29,6 +29,8 @@ import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuReposi
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuAttributeRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuBarcodeRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
+import com.minutemart.quickcommerce.shared.media.MediaTestSettings;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -71,7 +73,8 @@ class CatalogQueryServiceTest {
                 skuBarcodeRepository,
                 skuAttributeRepository,
                 attributeDefinitionRepository,
-                productComplianceRepository);
+                productComplianceRepository,
+                new MediaUrlResolver(MediaTestSettings.DIRECT));
     }
 
     @Test

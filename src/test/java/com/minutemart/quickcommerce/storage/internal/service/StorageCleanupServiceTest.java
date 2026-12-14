@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.minutemart.quickcommerce.storage.internal.adapter.FakeObjectStorageAdapter;
 import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
+import com.minutemart.quickcommerce.storage.internal.enums.StorageBackend;
 import com.minutemart.quickcommerce.storage.internal.entity.RetiredObjectAttempt;
 import com.minutemart.quickcommerce.storage.internal.repository.RetiredObjectAttemptRepository;
 import com.minutemart.quickcommerce.storage.internal.repository.StorageObjectRepository;
@@ -55,7 +56,7 @@ class StorageCleanupServiceTest {
         var adapter = new FakeObjectStorageAdapter();
         Duration cleanupDelay = Duration.ofMinutes(5);
         var cleanup = new StorageCleanupService(transactions, adapter, new StorageProperties(
-                "local", 100, Duration.ofHours(1), Duration.ofMinutes(10), cleanupDelay, Duration.ofHours(1), java.nio.file.Path.of("."), null));
+                StorageBackend.LOCAL, 100, Duration.ofHours(1), Duration.ofMinutes(10), cleanupDelay, Duration.ofHours(1), java.nio.file.Path.of("."), null));
         UUID attemptId = UUID.randomUUID();
         String bucket = "fake";
         String retiredKey = "objects/retired";

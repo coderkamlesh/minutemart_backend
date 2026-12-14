@@ -34,7 +34,7 @@ public class StorageCleanupService {
     private final ObjectStorageAdapter adapter;
     private final StorageProperties properties;
 
-    @Scheduled(fixedDelayString = "${storage.cleanup-delay:PT5M}")
+    @Scheduled(fixedDelayString = "${storage.cleanup-delay}")
     public void cleanupExpiredObjects() {
         cleanupOnce();
     }

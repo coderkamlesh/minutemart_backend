@@ -53,6 +53,6 @@ class CustomerProfileImageController {
 
     @GetMapping("/_managed-media/{mediaId}")
     ResponseEntity<Resource> read(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID mediaId) {
-        return MediaResponses.image(images.download(AuthenticatedAccount.accountId(jwt), mediaId));
+        return MediaResponses.privateImage(images.download(AuthenticatedAccount.accountId(jwt), mediaId));
     }
 }

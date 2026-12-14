@@ -1,6 +1,3 @@
-storage:
-  backend: ${STORAGE_BACKEND:oci}
-
 identity:
   otp:
     sender: live

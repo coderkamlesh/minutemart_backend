@@ -27,6 +27,8 @@ import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepositor
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
 import com.minutemart.quickcommerce.shared.media.MediaException;
+import com.minutemart.quickcommerce.shared.media.MediaTestSettings;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -53,10 +55,11 @@ class CatalogMediaTransactionsTest {
     private final SkuImageRepository images = mock(SkuImageRepository.class);
     private final EntityManager entityManager = mock(EntityManager.class);
     private final CatalogMediaLifecycle lifecycle = new CatalogMediaLifecycle(attachments);
+    private final MediaUrlResolver urls = new MediaUrlResolver(MediaTestSettings.DIRECT);
     private final CatalogAdminService admin = new CatalogAdminService(categories, brands, products, skus,
-            images, mock(ApplicationEventPublisher.class), lifecycle);
+            images, mock(ApplicationEventPublisher.class), lifecycle, urls);
     private final CatalogMediaTransactions transactions = new CatalogMediaTransactions(
-            attachments, categories, brands, skus, images, admin, lifecycle, entityManager);
+            attachments, categories, brands, skus, images, admin, lifecycle, entityManager, urls);
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID objectId = UUID.randomUUID();

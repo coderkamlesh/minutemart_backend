@@ -98,9 +98,6 @@ public class SessionLifecycleService {
             session.rotateRefreshTokenHash(newTokenHash);
 
             List<RoleName> roles = accountRoleService.findRoles(account.getId());
-            if (roles.isEmpty()) {
-                roles = List.of(RoleName.CUSTOMER);
-            }
 
             String accessToken = accessTokenService.issue(account.getId(), session.getId(), roles, now);
             String setCookieHeader = refreshCookieFactory.create(newRawToken, remainingLifetime).toString();

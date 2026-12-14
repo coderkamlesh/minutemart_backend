@@ -67,9 +67,10 @@ public class SecurityConfig {
                                 "/api/v1/identity/auth/otp/verify",
                                 "/api/v1/identity/auth/refresh",
                                 "/api/v1/identity/auth/logout",
+                                "/api/v1/seller/registration/session",
                                 "/api/v1/customer/registration/complete").permitAll()
                         .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")
-                        .requestMatchers("/api/v1/admin/catalog/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/catalog/**", "/api/v1/admin/sellers/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 
         return http.build();

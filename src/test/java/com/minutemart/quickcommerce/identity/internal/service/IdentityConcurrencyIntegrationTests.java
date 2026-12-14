@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.minutemart.quickcommerce.identity.api.IssuedSessionResult;
 import com.minutemart.quickcommerce.identity.api.RoleName;
+import com.minutemart.quickcommerce.identity.api.SellerOnboardingApi;
 import com.minutemart.quickcommerce.identity.internal.config.OtpProperties;
 import com.minutemart.quickcommerce.identity.internal.entity.Account;
 import com.minutemart.quickcommerce.identity.internal.entity.OtpChallenge;
@@ -32,12 +33,19 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @ActiveProfiles("dev")
 class IdentityConcurrencyIntegrationTests {
+
+    @Autowired
+    private SellerOnboardingApi sellerOnboarding;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     @Autowired
     private OtpAuthService otpAuthService;
@@ -87,6 +95,33 @@ class IdentityConcurrencyIntegrationTests {
         });
         createdChallengeIds.clear();
         createdPhoneNumbers.clear();
+    }
+
+    @Test
+    void applicantTokenIsSingleUseAndNeitherRefreshNorNextLoginCreatesARole() {
+        String phone = randomIndianMobile();
+        createdPhoneNumbers.add(phone);
+        var pending = (OtpAuthService.OtpVerifyResult.RegistrationRequired) verifyApplicantPhone(phone);
+        var session = sellerOnboarding.startApplicantSession(pending.registrationToken(), "web", "198.51.100.55");
+        assertThat(jwtDecoder.decode(session.accessToken()).getClaimAsStringList("roles")).isEmpty();
+        assertThatThrownBy(() -> sellerOnboarding.startApplicantSession(
+                pending.registrationToken(), "web", "198.51.100.55"))
+                .isInstanceOf(IdentityException.class);
+
+        var refreshed = sessionLifecycleService.refresh(extractCookieValue(session.refreshCookieHeader()));
+        assertThat(jwtDecoder.decode(refreshed.accessToken()).getClaimAsStringList("roles")).isEmpty();
+        var login = (OtpAuthService.OtpVerifyResult.Authenticated) verifyApplicantPhone(phone);
+        assertThat(login.session().accountId()).isEqualTo(session.accountId());
+        assertThat(jwtDecoder.decode(login.session().accessToken()).getClaimAsStringList("roles")).isEmpty();
+    }
+
+    private OtpAuthService.OtpVerifyResult verifyApplicantPhone(String phone) {
+        Instant now = Instant.now();
+        var challenge = otpChallengeRepository.save(new OtpChallenge(
+                phone, tokenCryptoService.hashOtp(phone, "654321"), OtpPurpose.CONSUMER_AUTH.name(),
+                now.plusSeconds(300), now, "198.51.100.55"));
+        createdChallengeIds.add(challenge.getId());
+        return otpAuthService.verifyOtp(challenge.getId(), "654321", "web", "198.51.100.55");
     }
 
     @Test

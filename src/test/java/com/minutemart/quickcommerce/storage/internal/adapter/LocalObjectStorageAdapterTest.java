@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
+import com.minutemart.quickcommerce.storage.internal.enums.StorageBackend;
 import com.minutemart.quickcommerce.storage.internal.exception.StorageException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -54,6 +55,6 @@ class LocalObjectStorageAdapterTest {
 
     private static StorageProperties properties(Path root) {
         Duration hour = Duration.ofHours(1);
-        return new StorageProperties("local", 1024, hour, hour, hour, hour, root, null);
+        return new StorageProperties(StorageBackend.LOCAL, 1024, hour, hour, hour, hour, root, null);
     }
 }

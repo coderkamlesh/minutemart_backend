@@ -223,9 +223,16 @@ class ManagedMediaIntegrationTests {
         var oldProfile = uploadProfile("old-profile", oldPng);
         var previouslyAuthorized = profileMedia.download(fixture.accountId(), oldProfile.getId());
 
+        String oldCategoryUrl = catalogTransactions.categoryResponse(fixture.categoryId()).imageUrl();
+        String oldBrandUrl = catalogTransactions.brandResponse(fixture.brandId()).logoUrl();
         var newCategory = uploadCatalog(CATEGORY, fixture.categoryId(), "new-category", newPng);
         var newBrand = uploadCatalog(BRAND, fixture.brandId(), "new-brand", newPng);
         var newProfile = uploadProfile("new-profile", newPng);
+
+        assertThat(catalogTransactions.categoryResponse(fixture.categoryId()).imageUrl())
+                .isNotEqualTo(oldCategoryUrl).endsWith("/" + newCategory.getId());
+        assertThat(catalogTransactions.brandResponse(fixture.brandId()).logoUrl())
+                .isNotEqualTo(oldBrandUrl).endsWith("/" + newBrand.getId());
 
         assertNotFound(() -> catalogMedia.download(CATEGORY, fixture.categoryId(), oldCategory.getId()));
         assertNotFound(() -> catalogMedia.download(BRAND, fixture.brandId(), oldBrand.getId()));

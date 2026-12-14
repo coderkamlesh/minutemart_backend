@@ -34,6 +34,7 @@ import com.minutemart.quickcommerce.identity.internal.config.SecurityConfig;
 import com.minutemart.quickcommerce.shared.exception.GlobalExceptionHandler;
 import com.minutemart.quickcommerce.shared.media.ImageDownload;
 import com.minutemart.quickcommerce.shared.media.MediaException;
+import com.minutemart.quickcommerce.shared.media.MediaTestSettings;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -275,12 +276,22 @@ class CatalogMediaWebTests {
     }
 
     @Test
+    void publicCacheSeparatesBrowserAndEdgeLifetimes() {
+        when(media.download(MediaOwnerType.SKU, ownerId, mediaId))
+                .thenReturn(download(new TrackedStream(), new AtomicInteger()));
+        var controller = new CatalogMediaStorefrontController(media, MediaTestSettings.CDN);
+        var response = controller.sku(ownerId, mediaId);
+
+        assertThat(response.getHeaders().getCacheControl()).contains("public", "max-age=3600", "s-maxage=86400");
+    }
+
+    @Test
     void storefrontDoesNotOpenTheStreamUntilTheResponseBodyIsRead() throws Exception {
         var stream = new TrackedStream();
         var opens = new AtomicInteger();
         when(media.download(MediaOwnerType.SKU, ownerId, mediaId)).thenReturn(download(stream, opens));
 
-        var response = new CatalogMediaStorefrontController(media).sku(ownerId, mediaId);
+        var response = new CatalogMediaStorefrontController(media, MediaTestSettings.DIRECT).sku(ownerId, mediaId);
 
         assertThat(opens.get()).isZero();
         var body = response.getBody();

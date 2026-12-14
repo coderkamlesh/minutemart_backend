@@ -15,6 +15,7 @@ import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
 import com.minutemart.quickcommerce.storage.api.StoredObjectSnapshot;
 import com.minutemart.quickcommerce.storage.internal.adapter.FakeObjectStorageAdapter;
 import com.minutemart.quickcommerce.storage.internal.config.StorageProperties;
+import com.minutemart.quickcommerce.storage.internal.enums.StorageBackend;
 import com.minutemart.quickcommerce.storage.internal.enums.StorageErrorCode;
 import com.minutemart.quickcommerce.storage.internal.exception.StorageException;
 import com.minutemart.quickcommerce.storage.internal.service.StorageObjectTransactionService.AttemptClaim;
@@ -39,7 +40,7 @@ class StorageServiceTest {
     private static final byte[] CONTENT = {'a', 'b', 'c'};
     private static final String SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
     private static final StorageProperties PROPERTIES = new StorageProperties(
-            "local", 3, Duration.ofHours(1), Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofHours(1), java.nio.file.Path.of("."), null);
+            StorageBackend.LOCAL, 3, Duration.ofHours(1), Duration.ofMinutes(10), Duration.ofMinutes(5), Duration.ofHours(1), java.nio.file.Path.of("."), null);
 
     private final UUID objectId = UUID.randomUUID();
     private final UUID ownerId = UUID.randomUUID();

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @Profile("!prod")
-@ConditionalOnProperty(prefix = "storage", name = "backend", havingValue = "local", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "storage", name = "backend", havingValue = "local")
 public class LocalObjectStorageAdapter implements ObjectStorageAdapter {
 
     private final Path root;

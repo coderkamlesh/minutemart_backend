@@ -18,14 +18,15 @@ import com.minutemart.quickcommerce.catalog.internal.entity.Category;
 import com.minutemart.quickcommerce.catalog.internal.entity.Product;
 import com.minutemart.quickcommerce.catalog.internal.entity.ProductSku;
 import com.minutemart.quickcommerce.catalog.internal.entity.SkuImage;
+import com.minutemart.quickcommerce.catalog.internal.enums.MediaOwnerType;
 import com.minutemart.quickcommerce.catalog.internal.exception.CatalogException;
 import com.minutemart.quickcommerce.catalog.internal.repository.BrandRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.CategoryRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
-import com.minutemart.quickcommerce.catalog.internal.enums.MediaOwnerType;
 import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
+import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +50,7 @@ public class CatalogAdminService {
     private final SkuImageRepository skuImageRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final CatalogMediaLifecycle mediaLifecycle;
+    private final MediaUrlResolver urls;
 
     public CategoryResponse createCategory(UpsertCategoryRequest request) {
         String slug = request.slug().trim().toLowerCase(Locale.ROOT);
@@ -69,7 +71,7 @@ public class CatalogAdminService {
                 request.status(),
                 Instant.now());
 
-        return CategoryResponse.from(categoryRepository.saveAndFlush(category));
+        return CategoryResponse.from(categoryRepository.saveAndFlush(category), urls);
     }
 
     public CategoryResponse updateCategory(UUID categoryId, UpsertCategoryRequest request) {
@@ -81,8 +83,9 @@ public class CatalogAdminService {
             throw CatalogException.categorySlugExists();
         }
         validateParentCategory(categoryId, request.parentId());
-        if (!ExternalMediaUrl.isCurrent(request.imageUrl(), category.getImageUrl(), category.getMediaAttachmentId() != null)) {
-            ExternalMediaUrl.validateReplacement(request.imageUrl(), category.getImageUrl());
+        String imageUrl = urls.normalizeUpdate(request.imageUrl(), category.getImageUrl());
+        if (!ExternalMediaUrl.isCurrent(imageUrl, category.getImageUrl(), category.getMediaAttachmentId() != null)) {
+            ExternalMediaUrl.validateReplacement(imageUrl, category.getImageUrl());
             mediaLifecycle.retire(category.getMediaAttachmentId());
             mediaLifecycle.cancelStaged(MediaOwnerType.CATEGORY, categoryId);
         }
@@ -92,12 +95,12 @@ public class CatalogAdminService {
                 request.name(),
                 slug,
                 request.description(),
-                request.imageUrl(),
+                imageUrl,
                 request.displayOrder() == null ? category.getDisplayOrder() : request.displayOrder(),
                 request.status(),
                 Instant.now());
 
-        return CategoryResponse.from(categoryRepository.saveAndFlush(category));
+        return CategoryResponse.from(categoryRepository.saveAndFlush(category), urls);
     }
 
     public BrandResponse createBrand(UpsertBrandRequest request) {
@@ -113,7 +116,7 @@ public class CatalogAdminService {
                 request.status(),
                 Instant.now());
 
-        return BrandResponse.from(brandRepository.saveAndFlush(brand));
+        return BrandResponse.from(brandRepository.saveAndFlush(brand), urls);
     }
 
     public BrandResponse updateBrand(UUID brandId, UpsertBrandRequest request) {
@@ -125,19 +128,20 @@ public class CatalogAdminService {
             throw CatalogException.brandSlugExists();
         }
 
-        if (!ExternalMediaUrl.isCurrent(request.logoUrl(), brand.getLogoUrl(), brand.getMediaAttachmentId() != null)) {
-            ExternalMediaUrl.validateReplacement(request.logoUrl(), brand.getLogoUrl());
+        String logoUrl = urls.normalizeUpdate(request.logoUrl(), brand.getLogoUrl());
+        if (!ExternalMediaUrl.isCurrent(logoUrl, brand.getLogoUrl(), brand.getMediaAttachmentId() != null)) {
+            ExternalMediaUrl.validateReplacement(logoUrl, brand.getLogoUrl());
             mediaLifecycle.retire(brand.getMediaAttachmentId());
             mediaLifecycle.cancelStaged(MediaOwnerType.BRAND, brandId);
         }
         brand.update(
                 request.name(),
                 slug,
-                request.logoUrl(),
+                logoUrl,
                 request.status(),
                 Instant.now());
 
-        return BrandResponse.from(brandRepository.saveAndFlush(brand));
+        return BrandResponse.from(brandRepository.saveAndFlush(brand), urls);
     }
 
     public ProductResponse createProduct(UpsertProductRequest request) {
@@ -194,7 +198,7 @@ public class CatalogAdminService {
                         sku,
                         skuImageRepository.findAllBySkuIdOrderByPrimaryImageDescDisplayOrderAsc(sku.getId())
                                 .stream()
-                                .map(SkuImageResponse::from)
+                                .map(item -> SkuImageResponse.from(item, urls))
                                 .toList()))
                 .toList();
         return ProductResponse.from(saved, skus);
@@ -275,7 +279,7 @@ public class CatalogAdminService {
         List<SkuImageResponse> images = skuImageRepository
                 .findAllBySkuIdOrderByPrimaryImageDescDisplayOrderAsc(saved.getId())
                 .stream()
-                .map(SkuImageResponse::from)
+                .map(item -> SkuImageResponse.from(item, urls))
                 .toList();
         return SkuResponse.from(saved, images);
     }
@@ -311,7 +315,7 @@ public class CatalogAdminService {
                 now) : SkuImage.managed(skuId, attachmentId, request.altText(),
                         request.displayOrder() == null ? 0 : request.displayOrder(), makePrimary, now);
 
-        return SkuImageResponse.from(skuImageRepository.saveAndFlush(image));
+        return SkuImageResponse.from(skuImageRepository.saveAndFlush(image), urls);
     }
 
     public void deleteSkuImage(UUID skuId, UUID imageId) {
