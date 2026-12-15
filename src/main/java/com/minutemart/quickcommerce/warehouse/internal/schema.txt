@@ -1,3 +1,5 @@
+Phase 3.1 - Implemented (V20)
+
 Warehouse
 ├── id
 ├── code
@@ -8,60 +10,161 @@ Warehouse
 ├── postal_code
 ├── latitude
 ├── longitude
-├── storage_capacity
-└── status
+├── storage_capacity_m3
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+Phase 3.2 - Implemented (V21)
 
 WarehouseZone
 ├── id
 ├── warehouse_id
 ├── code
 ├── name
-└── storage_type
+├── storage_type
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
 
 WarehouseBin
 ├── id
 ├── zone_id
 ├── bin_code
-├── capacity
-└── status
+├── capacity_m3
+├── occupied_volume_m3
+├── released_volume_m3
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+Phase 3.3 - Implemented (V22)
 
 WarehouseStaff
 ├── id
 ├── warehouse_id
 ├── account_id
-└── designation
+├── designation
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+WarehouseStaffHistory
+├── id
+├── staff_id
+├── staff_version
+├── designation
+├── status
+├── changed_by
+└── changed_at
+
+Phase 3.4 - Implemented (V23)
 
 PurchaseOrder
 ├── id
-├── purchase_order_number
-├── seller_id
 ├── warehouse_id
+├── purchase_order_number
+├── idempotency_key
+├── request_hash
+├── seller_id
+├── seller_code
+├── legal_name
+├── gst_number
+├── address_line_1
+├── address_line_2
+├── city
+├── state
+├── postal_code
+├── country_code
+├── agreement_id
+├── agreement_number
+├── agreement_version
+├── payment_cycle_days
+├── payment_due_basis
+├── ownership_transfer_point
+├── effective_from
+├── effective_until
+├── prepared_at
 ├── status
+├── currency
+├── subtotal
+├── tax_amount
 ├── total_amount
 ├── ordered_at
-└── expected_delivery_at
+├── expected_delivery_at
+├── created_by
+├── updated_by
+├── updated_at
+└── version
 
 PurchaseOrderItem
 ├── id
 ├── purchase_order_id
+├── line_number
 ├── sku_id
 ├── seller_listing_id
+├── listing_version
+├── sku_code
+├── sku_name
+├── seller_sku_code
+├── pack_quantity
+├── pack_length_cm
+├── pack_width_cm
+├── pack_height_cm
+├── unit_of_measure
+├── storage_type
+├── perishable
+├── minimum_order_quantity
+├── lead_time_days
 ├── ordered_quantity
 ├── received_quantity
+├── accepted_quantity
+├── rejected_quantity
+├── credited_quantity
 ├── unit_cost
+├── line_amount
 └── tax_amount
+
+PurchaseOrderStatusHistory
+├── id
+├── purchase_order_id
+├── order_version
+├── previous_status
+├── new_status
+├── reason
+├── changed_by
+└── changed_at
+
+Phase 3.5 - Implemented (V24)
 
 GoodsReceipt
 ├── id
+├── grn_number
+├── idempotency_key
+├── request_hash
 ├── purchase_order_id
 ├── warehouse_id
 ├── received_by
 ├── received_at
-└── status
+├── status
+└── version
 
 GoodsReceiptItem
 ├── id
 ├── goods_receipt_id
+├── line_number
 ├── purchase_order_item_id
 ├── sku_id
 ├── batch_number
@@ -69,12 +172,118 @@ GoodsReceiptItem
 ├── expiry_date
 ├── received_quantity
 ├── accepted_quantity
-└── rejected_quantity
+├── rejected_quantity
+├── allocated_quantity
+├── return_quantity
+└── linked_replacement_quantity
+
+Phase 3.6 - Implemented (V25)
 
 QualityInspection
 ├── id
 ├── goods_receipt_item_id
 ├── inspected_by
 ├── result
+├── accepted_quantity
+├── rejected_quantity
 ├── rejection_reason
 └── inspected_at
+
+One final inspection per receipt item. GRN status: PENDING_INSPECTION, PARTIALLY_INSPECTED,
+ACCEPTED, PARTIALLY_ACCEPTED or REJECTED. Rejected packs reopen physical receiving capacity.
+
+Phase 3.7 - Implemented (catalog V26, warehouse V27)
+
+Putaway
+├── id
+├── goods_receipt_id
+├── warehouse_id
+├── idempotency_key
+├── request_hash
+├── status
+├── completed_by
+├── completed_at
+└── handover_published_at
+
+PutawayItem
+├── id
+├── putaway_id
+├── line_number
+├── goods_receipt_item_id
+├── bin_id
+├── quantity
+└── pack_volume_m3
+
+Each completed allocation stores its per-pack cubic metres. Allocated packs cannot exceed
+QC acceptance. Occupied bin volume cannot exceed capacity. Outbound movements must
+release occupied volume exactly once using the recorded pack volume.
+
+Phase 3.8 - Implemented (V28)
+
+SupplierReturn
+├── id
+├── warehouse_id
+├── seller_id
+├── purchase_order_id
+├── goods_receipt_id
+├── return_number
+├── idempotency_key
+├── request_hash
+├── status
+├── created_by
+├── created_at
+├── updated_by
+├── updated_at
+├── dispatched_at
+├── resolved_at
+└── version
+
+SupplierReturnItem
+├── id
+├── supplier_return_id
+├── goods_receipt_item_id
+├── purchase_order_item_id
+├── sku_id
+├── quantity
+├── reason
+├── replaced_quantity
+└── credited_quantity
+
+SupplierReturnReplacement
+├── id
+├── supplier_return_item_id
+├── replacement_receipt_item_id
+├── quantity
+├── linked_by
+└── linked_at
+
+SupplierReturnStatusHistory
+├── id
+├── supplier_return_id
+├── return_version
+├── previous_status
+├── new_status
+├── action
+├── supplier_return_item_id
+├── quantity
+├── credit_note_reference
+├── credit_amount
+├── reason
+├── changed_by
+└── changed_at
+
+A return reserves rejected packs. Cancellation releases the reservation before dispatch.
+Replacement links consume only QC-accepted quantities without changing physical stock.
+Credit entries are immutable per return item and normalized note reference. Amounts are INR.
+Outstanding PO packs = ordered - (received - rejected) - credited.
+Fully accepted orders are RECEIVED; fully accounted orders with credits are CLOSED.
+
+Phase 3.9 - Implemented (inventory V29, warehouse V30)
+One GoodsPutAwayEvent per putaway item. The publication timestamp marks durable handover,
+not inventory acknowledgement. Missing timestamps are reconciled from saved allocation data.
+Inventory deduplicates movements by PUTAWAY_ITEM and the completed item ID.
+
+Phases 3.25 and 3.27 - Verification pending
+Signed stock corrections change occupied_volume_m3 independently of released_volume_m3.
+Warehouse exposes physical placement and dispatch watermark facts for reconciliation.
+Inventory owns count, movement, adjustment and reconciliation tables (V44, V47).

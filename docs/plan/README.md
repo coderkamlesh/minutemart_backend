@@ -1,8 +1,8 @@
 # MinuteMart development roadmap
 
-**Resume here: Phase 3 → Warehouse → plan receiving locations and purchase orders.**
+**Resume here: Phase 3 verification — migrations, module checks and inventory workflows.**
 
-The foundation, catalog and storage have implementations. Seller onboarding, SKU listings and the procurement handoff are implemented. Verification remains pending. Continue with warehouse receiving locations and purchase orders.
+Foundation, catalog, storage, seller onboarding, procurement, warehouse, dark store and Inventory through reconciliation are implemented. Last migration: V47. Verification remains pending.
 
 ## How to use this plan
 
@@ -19,7 +19,7 @@ The foundation, catalog and storage have implementations. Seller onboarding, SKU
 |---|---|---|---|
 | 1. Foundation | `shared` → `identity` → `customer`; `storage` supports media | Implemented | A customer signs in, registers, manages their own address and profile, and cannot access another customer's private image. |
 | 2. Product onboarding | `seller` → existing `catalog` → seller listings | Implemented · verification pending | An approved seller lists an existing SKU. An unauthorized seller cannot change that listing. |
-| 3. Supply chain | `warehouse` → `store` → `inventory` | Planned | Receive a purchase order, move stock to a dark store and reconcile both locations without double counting. |
+| 3. Supply chain | `warehouse` → `store` → `inventory` | Implemented through 3.27 · verification pending | Receive a purchase order, move stock to a dark store and reconcile both locations without double counting. |
 | 4. Product discovery | `pricing` → `promotion` → `serviceability` → `search` | Planned | An address resolves to an eligible store. Search shows available products with correct prices and offers. |
 | 5. Commerce | `cart` → `order` → `payment` | Planned | Checkout reserves stock once. Payment success confirms the order; failure or expiry releases the reservation. |
 | 6. Order execution | `fulfillment` → `delivery` → `notification` | Planned | A confirmed order is picked, packed, assigned, delivered and communicated without duplicate actions on retry. |
@@ -147,11 +147,205 @@ Verification pending: V19, module boundaries, listing lifecycle, ownership, supp
 
 ## Phase 3 — Supply chain
 
-1. **Warehouse:** create receiving locations and purchase orders against eligible sellers. Cover partial, duplicate and rejected receipts.
-2. **Store:** establish dark stores, operating status and replenishment destinations.
-3. **Inventory:** record stock movements per SKU and location. Reconcile receipts, transfers, adjustments and replenishment. Define available versus reserved stock before checkout work.
+### 3.1 — Warehouse management (implemented, verification pending)
 
-Verify that retrying a receipt or transfer never creates extra stock. Concurrent allocations must not oversell the last unit.
+V20 creates `warehouse.warehouse`. All endpoints under `/api/v1/admin/warehouses` require ADMIN.
+
+- POST with `{"code":"WH-AHM-001","details":{"name":"Ahmedabad Central","address":"Narol Industrial Area","city":"Ahmedabad","state":"Gujarat","postalCode":"382405","latitude":22.97,"longitude":72.59,"storageCapacityM3":1000}}`. Creates a DRAFT. Codes are uppercase, unique and immutable.
+- GET the collection with optional `status`, zero-based `page` and `size` (1–100), or GET `/{id}`.
+- PUT `/{id}?version=...` with the details object alone. PATCH `/{id}/activate` or `/{id}/deactivate` with the same version query parameter. DRAFT → ACTIVE ↔ INACTIVE. Stale versions, duplicate codes and invalid transitions return 409.
+- Verify admin access, V20 validation, concurrent edits and status changes before marking verified.
+
+### 3.2 — Warehouse zones and bins (implemented, verification pending)
+
+- ADMIN zone collection: `/api/v1/admin/warehouses/{warehouseId}/zones`. POST `{"code":"COLD","details":{"name":"Cold room","storageType":"CHILLED"}}`. Use catalog storage types AMBIENT, CHILLED, FROZEN or DRY.
+- ADMIN bin collection: append `/{zoneId}/bins`. POST `{"binCode":"C-01","details":{"capacityM3":12.5}}`.
+- Both: GET collection (optional status, page and size) or GET `/{id}`. PUT `/{id}` accepts only the details object. PATCH `/{id}/activate` or `/{id}/deactivate`. Supply the current child version as a query parameter for PUT and PATCH.
+- Codes are immutable and unique within the parent. DRAFT → ACTIVE ↔ INACTIVE. Activation requires active ancestors. Deactivating a parent preserves child statuses; future stock operations must check the full hierarchy.
+- All bins count toward warehouse capacity regardless of status. V21 adds both tables. Verify parent scope, stale versions, duplicate codes, concurrent bin allocation and warehouse downsizing.
+
+### 3.3 — Warehouse staff (implemented, verification pending)
+
+V22 adds staff assignments and append-only version history. ADMIN routes under `/api/v1/admin/warehouses/{warehouseId}/staff`:
+
+- POST `{"accountId":"<uuid>","designation":"RECEIVER"}` assigns an active account to an active warehouse. One assignment per account per warehouse. Reactivate an existing inactive assignment instead of creating a duplicate.
+- GET the collection with optional `status`, `designation`, zero-based `page` and `size` (1–100). GET `/{id}` uses the assignment ID.
+- PATCH `/{id}/designation` with `{"designation":"MANAGER"}` or PATCH `/{id}/activate` or `/{id}/deactivate`. Include the current assignment `version` query parameter. Deactivation remains available if the warehouse or account becomes inactive.
+- MANAGER maps to WAREHOUSE_MANAGER. RECEIVER, QUALITY_INSPECTOR, STORE_KEEPER and DISPATCHER map to WAREHOUSE_STAFF. Refresh the token after asynchronous role synchronization. See [ADR 0005](../adr/0005-warehouse-staff-roles.md).
+- Verify admin isolation, parent scope, stale versions, multi-warehouse role retention, last-assignment revocation, concurrent updates and replay before marking verified.
+
+### 3.4 — Purchase orders (implemented, verification pending)
+
+V23 adds purchase orders, line items and status history. ADMIN base: `/api/v1/admin/warehouses/{warehouseId}/purchase-orders`.
+
+- POST issues an order for one seller and 1–500 distinct listings and SKUs. Provide a future delivery instant, quantities in packs and expected INR prices per pack. Example:
+
+```json
+{
+  "idempotencyKey": "po-request-001",
+  "sellerId": "<uuid>",
+  "expectedDeliveryAt": "2027-01-20T10:00:00Z",
+  "lines": [
+    {"listingId": "<uuid>", "skuId": "<uuid>", "listingVersion": 2, "orderedQuantity": 100, "expectedUnitPrice": 28.00}
+  ]
+}
+```
+
+- A warehouse lock serializes issuance. New orders return 201. Replay with the same warehouse, key and ordered payload returns the current saved order (200) without repricing. Changed payload returns 409. Preserve line order on retries. Use a fresh key for a new purchase.
+- Supplier, address, agreement, SKU and commercial terms are copied into typed snapshot columns per [ADR 0004](../adr/0004-seller-listings-and-procurement.md). Tax is deferred (zero); total equals subtotal. Issuance does not create stock.
+- GET collection with optional `status`, `sellerId`, `page` (zero-based) and `size` (1–100). GET `/{id}` for snapshots and lines, or `/{id}/history` for newest-first changes including issuance.
+- PATCH `/{id}/hold`, `/{id}/resume` or `/{id}/cancel` with current `version` query parameter. Hold and cancel require `{"reason":"..."}`. ISSUED ⇄ ON_HOLD; either can be cancelled. Resume checks the warehouse, seller and SKU eligibility without changing saved prices. Receiving transitions belong to the receipt workflow.
+- Verify access, V23, concurrent retries, stale listings and versions, rollback on a failed line, and preserved snapshots after supplier changes.
+
+### 3.5 — Goods receiving (implemented, verification pending)
+
+V24 adds goods receipts and batch lines. Base: `/api/v1/warehouses/{warehouseId}`. ADMIN can read. Staff need a current role claim and an active account and assignment at the active warehouse. MANAGER, RECEIVER and QUALITY_INSPECTOR can read; only RECEIVER can post.
+
+- GET `/purchase-orders/pending-receipt` lists ISSUED and PARTIALLY_RECEIVED orders with outstanding physical quantities, earliest expected delivery first. GET `/purchase-orders/{id}/receiving-summary` for line IDs and quantities in packs.
+- POST `/goods-receipts` with 1–500 batch lines. Use one line per order item and batch in a receipt. SKU and receiver identity come from the saved order item and authenticated account.
+
+```json
+{
+  "idempotencyKey": "delivery-001",
+  "purchaseOrderId": "<uuid>",
+  "lines": [
+    {"purchaseOrderItemId": "<uuid>", "batchNumber": "B01", "manufacturedAt": "2026-12-01", "expiryDate": "2027-03-31", "receivedQuantity": 12}
+  ]
+}
+```
+
+- Manufacturing date is optional and cannot be in the future. Expiry is required for perishables, must follow manufacture and cannot precede the receipt date in Asia/Kolkata.
+- A new receipt returns 201. Repeat the same warehouse, key and ordered payload for a retry (200); changing the payload with the same key returns 409. Use a new key for a distinct delivery.
+- GET `/goods-receipts` with optional `status` and `purchaseOrderId`, GET `/goods-receipts/{id}` for batch details or GET `/purchase-orders/{id}/goods-receipts` for history. Lists support zero-based page and size 1–100.
+- The warehouse lock serializes PO and receipt writes. The first GRN moves ISSUED to PARTIALLY_RECEIVED. Even a complete physical delivery stays there pending QC. Outstanding packs = ordered − (received − rejected) − credited; pending inspection cannot be received twice. Receipts start PENDING_INSPECTION with zero accepted and rejected quantities. No saleable stock is created.
+- Verify V24, warehouse isolation, role changes, batch splits, concurrent retries, over-receipt rollback and full delivery pending QC.
+
+### 3.6 — Quality inspection (implemented, verification pending)
+
+V25 records a single final decision per receipt item. Base: `/api/v1/warehouses/{warehouseId}`. Receiving read permissions apply. Only an active QUALITY_INSPECTOR assigned to the active warehouse with WAREHOUSE_STAFF can submit decisions.
+
+- GET `/quality-inspections/pending`: oldest PENDING_INSPECTION and PARTIALLY_INSPECTED receipts first; zero-based page and size 1–100.
+- GET `/goods-receipts/{id}/inspection-summary`: receipt and batches. A null inspection means the batch still needs QC. Use the receipt item ID, not the PO line ID.
+- POST `/goods-receipts/{id}/inspections` with 1–500 decisions. Example:
+
+```json
+{"lines":[{"goodsReceiptItemId":"<uuid>","acceptedQuantity":95,"rejectedQuantity":5,"rejectionReason":"Damaged seals"}]}
+```
+
+- Submit a subset of batches, but account for every pack in each submitted batch. Nonnegative accepted and rejected counts must sum to the received quantity. Rejected packs require a reason (max 500 characters). Expired packs cannot be accepted; expiry is inclusive in Asia/Kolkata.
+- The server computes results and records the inspector and time. A successful submission returns 201 and the new decisions. A duplicate batch returns 409. Invalid or duplicate lines roll back the entire submission. GET `/goods-receipts/{id}/inspections` for history and GET `/quality-inspections/{id}` for a single inspection.
+- A receipt remains PARTIALLY_INSPECTED while batches are outstanding. Final status is ACCEPTED, PARTIALLY_ACCEPTED or REJECTED across all packs. Rejections reopen the corresponding PO quantities. Only full acceptance of every order line moves the PO to RECEIVED. QC does not post inventory.
+- Verify warehouse isolation, duplicate and concurrent submissions, expiry boundaries, rollback, multiple batches per SKU, replacement deliveries and PO completion before marking verified.
+
+### 3.7 — Putaway and bin allocation (implemented, verification pending)
+
+V26 adds optional outer packaging dimensions to catalog SKUs. Supply `packLengthCm`, `packWidthCm` and `packHeightCm` together as positive centimetres (up to three decimals). Omission preserves existing dimensions. Seller procurement copies these fields into the PO line. If missing, the first successful allocation captures the catalog dimensions for that order line. Once captured, changes to the SKU do not alter that line's volume.
+
+V27 adds warehouse snapshot fields, receipt allocation counts, occupied bin volume and completed putaways. Base: `/api/v1/warehouses/{warehouseId}`. ADMIN can read. Active assigned MANAGER and STORE_KEEPER can read with the corresponding claim; only STORE_KEEPER can allocate.
+
+- GET `/putaways/pending`: receipts with accepted, unexpired, unallocated packs. GET `/goods-receipts/{id}/putaway-summary` for batch balances, expiry and volume. A null pack volume requires catalog dimensions.
+- GET `/putaways/eligible-bins?goodsReceiptId=...&goodsReceiptItemId=...` for active compatible bins and the maximum packs per bin, limited by unallocated quantity and free space. Volume in m³ = length × width × height in cm ÷ 1,000,000. Capacity is volumetric, not a geometric fit test.
+- POST `/putaways` with 1–500 lines for one receipt. A batch may span bins. Combine quantities for the same receipt item and bin within one submission.
+
+```json
+{"goodsReceiptId":"<uuid>","idempotencyKey":"putaway-001","lines":[{"goodsReceiptItemId":"<uuid>","binId":"<uuid>","quantity":12}]}
+```
+
+- The warehouse lock serializes allocations, QC and layout changes. All lines commit together. Reuse the warehouse, key and ordered payload to replay (200 instead of 201); changed payload returns 409. Partial allocation leaves the remainder pending. Each submitted allocation is COMPLETED.
+- GET `/putaways` with optional `goodsReceiptId`, GET `/putaways/{id}` for allocation lines. Collections accept zero-based page and size 1–100.
+- Verify V26/V27, access, concurrent allocation, exact capacity, split batches, expiry, missing dimensions, replay and rollback before marking verified. Phase 3.9 deduplicates movements by completed putaway item. Future outbound moves must release occupied space using the saved volume, not current SKU dimensions.
+
+### 3.8 — Supplier returns (implemented, verification pending)
+
+V28 adds supplier returns, return items, replacement links and versioned history including credit entries. Base: `/api/v1/warehouses/{warehouseId}/supplier-returns`. ADMIN, assigned MANAGER, DISPATCHER and QUALITY_INSPECTOR can read. Staff operations require an active warehouse, account, assignment and matching role claim.
+
+- GET `/pending` for returnable rejected batches. GET the collection with optional `status` and `goodsReceiptId`; both lists support zero-based page and size 1–100. GET `/{id}` for details and `/{id}/history` for newest-first changes.
+- MANAGER: POST `{"goodsReceiptId":"<uuid>","idempotencyKey":"return-001","lines":[{"goodsReceiptItemId":"<uuid>","quantity":10,"reason":"Damaged seals"}]}`. Reserves rejected packs from one receipt. Submit 1–500 distinct lines. Returns 201, 200 on a matching ordered replay or 409 on conflicting key reuse.
+- For subsequent writes supply the latest return `version` query parameter. MANAGER can PATCH `/{id}/cancel` with `{"reason":"..."}` before dispatch to release the packs. DISPATCHER can PATCH `/{id}/dispatch` to move READY_FOR_DISPATCH to DISPATCHED.
+- MANAGER: POST `/{id}/replacements` with `{"supplierReturnItemId":"<uuid>","replacementReceiptItemId":"<uuid>","quantity":6}`. Use a later GRN received after dispatch, with accepted packs on the same PO line. Link each replacement batch once per return item. Further deliveries can cover the balance. Linking never counts stock a second time.
+- ADMIN: POST `/{id}/credit-notes` with `{"supplierReturnItemId":"<uuid>","reference":"CN-001","quantity":4,"amount":112.00}`. Amount must equal packs times original INR unit cost. A reference is unique per return item after trimming and uppercasing. Credit only against still-outstanding PO quantities. Accounting and payment settlement are separate.
+- Returns become RESOLVED when every line is covered by replacements, credits or both. A PO fully accepted by QC becomes RECEIVED. If any packs were credited, full coverage by accepted plus credited packs moves the PO to CLOSED. Original order quantities and amounts are preserved.
+- Verify V28, authorization, concurrent reservations, cancellation, duplicate and cross-order links, mixed settlement, credit limits, rollback and both PO completion paths.
+
+### 3.9 — Inventory handover (implemented, verification pending)
+
+V29 adds inventory locations, lots, bin-level stock and stock movements. V30 marks published warehouse putaways. Every completed line publishes one GoodsPutAwayEvent. Inventory records on-hand packs asynchronously and blocks packs already expired at posting. Each putaway item can increment stock only once. See [ADR 0006](../adr/0006-warehouse-inventory-handover.md) for lot identity, concurrency, backfill and retry behavior.
+
+Verify V29/V30 and module boundaries. Exercise old putaways, split bins, concurrent first deliveries, repeated and out-of-order events, expired batches and recovery after a failed posting. Check one movement per putaway item, stock totals per bin and no publication on rollback.
+
+### 3.10 — Dark store management (implemented, verification pending)
+
+V31 adds dark stores and operational history. ADMIN manages stores under `/api/v1/admin/stores`. See [Store phases 3.10–3.17](phase-3-store.md) for usage, decisions and pending checks.
+
+### 3.11 — Store zones and bins (implemented, verification pending)
+
+V32 adds store zones and bins, capacity checks and occupancy safeguards. See [Store layout](phase-3-store.md#311--zones-and-bins-v32-implemented-verification-pending).
+
+### 3.12 — Store staff (implemented, verification pending)
+
+V33 adds store staff assignments and versioned history. ADMIN manages the roster under `/api/v1/admin/stores/{storeId}/staff`. See [Store staff](phase-3-store.md#312--staff-v33-implemented-verification-pending) for role synchronization and pending checks.
+
+### 3.13 — Store hours and order intake (implemented, verification pending)
+
+V34 adds weekly schedules, date exceptions and audited order intake controls. See [Hours and controls](phase-3-store.md#313--hours-and-controls-v34-implemented-verification-pending) for examples, overnight rules and pending checks.
+
+### 3.14 — Store assortment (implemented, verification pending)
+
+V35 adds store-specific SKU listings and replenishment thresholds. See [Store assortment](phase-3-store.md#314--assortment-v35-implemented-verification-pending) for eligibility rules, examples and pending checks.
+
+### 3.15 — Manual replenishment requests (implemented, verification pending)
+
+V36 adds store manager drafts, SKU snapshots, submission, cancellation and status history. See [Manual requests](phase-3-store.md#315--manual-requests-v36-implemented-verification-pending) for the workflow, retry rules and pending checks.
+
+### 3.16 — Replenishment review (implemented, verification pending)
+
+Assigned source warehouse managers review all lines in one decision. V36 already contains the decision fields and constraints. See [Review](phase-3-store.md#316--review-implemented-using-v36-verification-pending).
+
+### 3.17 — Approved replenishment handover (Store producer implemented, verification pending)
+
+The Store review transaction publishes positive approved lines using V36 snapshots. [ADR 0007](../adr/0007-store-inventory-replenishment.md) defines replay, recovery and transfer deduplication. The consumer and startup scan are implemented in Phase 3.20.
+
+### 3.18 — Inventory locations and movement types (V37, implemented, verification pending)
+
+Warehouse putaway and future store transfers use the same location resolver. The pair of location type and module-owned reference ID identifies one inventory location. Resolve the STORE destination lazily when creating its first transfer. Location creation does not create any stock.
+
+| Movement | Reference | On-hand effect |
+|---|---|---|
+| PUTAWAY | PUTAWAY_ITEM | Add warehouse packs |
+| TRANSFER_OUT | TRANSFER_DISPATCH_ITEM | Subtract dispatched source packs |
+| TRANSFER_IN | TRANSFER_PUTAWAY_ITEM | Add physically placed destination packs (V43) |
+
+Quantities are positive. Each reference identifies one physical posting to one stock row. Split allocations, partial receipts and multiple bins need distinct posting IDs, not the replenishment request ID. Transit is tracked separately on dispatched lines.
+
+Verify V37 against V29 data, repeat and concurrent location resolution, equal reference UUIDs in different location types, invalid movement/reference combinations, duplicate references, signed movement tests and existing putaway replay.
+
+### 3.19 — Inventory availability and expiry (V38, implemented, verification pending)
+
+- `inventory::api` → `InventoryAvailabilityApi.warehouse(warehouseId, skuId)` or `store(storeId, skuId)` returns a StockAvailability in catalog packs. Pass a set of SKU IDs instead for an immutable map containing every requested ID. Use the owning module's UUID, not the inventory location ID. Missing locations and SKUs return zero. Reads never create locations.
+- Availability sums on-hand minus reserved minus blocked for unexpired lots in that location. An expiry date is valid through the end of that day in Asia/Kolkata. Null expiry sorts last. This physical balance does not promise catalog eligibility, store opening, price or a reservation.
+- The internal FEFO query uses the inventory location ID and SKU, excludes expired and exhausted rows, then orders by dated expiry first, batch ID and bin ID. Allocation must recheck expiry and free packs under lock before reserving.
+- Every minute the reconciler attempts up to ten transactions of 250 balances, skipping locked rows. It sets blocked packs to on-hand minus reserved on expired lots. Reservations remain owned by their workflow; released expired packs are excluded immediately and picked up by a later scan. Expiry does not remove physical stock, free bin space or create a movement. V38 adds partial indexes for expiry and unblocked stock.
+- Pending: V38, module boundaries, date and database tests, expiry at local midnight, concurrent posting and skip-locked recovery, repeated scans and reservation release.
+
+### 3.20–3.23 — Stock transfers (implemented, verification pending)
+
+V39 creates transfer demand, allocation and history. V40 adds dispatch and warehouse bin release. V41 tracks outstanding transit. V42 adds store receipts and discrepancy decisions. See [Transfer workflow](phase-3-transfers.md) and [ADR 0008](../adr/0008-stock-transfer-posting.md). Accepted quantities await store putaway.
+
+### 3.24 — Store putaway (V43, implemented, verification pending)
+
+[Split placement](phase-3-transfers.md#324--store-putaway-v43-verification-pending) and [atomic occupancy](../adr/0009-store-placement.md). Accepted packs are staged until physically placed.
+
+### 3.25 — Physical counts and adjustments (V44, implemented, verification pending)
+
+[Operations](phase-3-inventory-operations.md) · [ADR 0010](../adr/0010-stock-counts.md). Site-scoped counts, variance review, disposal and corrections.
+
+### 3.26 — Automatic replenishment (V45, implemented, verification pending)
+
+[ADR 0011](../adr/0011-replenishment-suggestions.md). Detect low stock and convert reviewed suggestions to existing drafts.
+
+### 3.27 — Order holds and reconciliation (V46–V47, implemented, verification pending)
+
+[ADR 0012](../adr/0012-order-reservations.md) · [ADR 0013](../adr/0013-inventory-reconciliation.md). Reserve, confirm, release, expire and compare physical balances to their source facts. Complete the [verification checklist](phase-3-inventory-operations.md#verification-pending) before moving on.
 
 ## Phase 4 — Product discovery
 

@@ -20,6 +20,7 @@ public record SkuResponse(
         UnitOfMeasure unitOfMeasure,
         BigDecimal netWeight,
         BigDecimal grossWeight,
+        BigDecimal packLengthCm, BigDecimal packWidthCm, BigDecimal packHeightCm,
         Integer shelfLifeDays,
         StorageType storageType,
         boolean perishable,
@@ -47,6 +48,9 @@ public record SkuResponse(
                 .unitOfMeasure(sku.getUnitOfMeasure())
                 .netWeight(sku.getNetWeight())
                 .grossWeight(sku.getGrossWeight())
+                .packLengthCm(sku.getPackLengthCm())
+                .packWidthCm(sku.getPackWidthCm())
+                .packHeightCm(sku.getPackHeightCm())
                 .shelfLifeDays(sku.getShelfLifeDays())
                 .storageType(sku.getStorageType())
                 .perishable(sku.isPerishable())

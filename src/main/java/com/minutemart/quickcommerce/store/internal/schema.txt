@@ -1,3 +1,5 @@
+Phase 3.10 - Dark store management (V31, verification pending)
+
 DarkStore
 ├── id
 ├── code
@@ -9,8 +11,80 @@ DarkStore
 ├── postal_code
 ├── latitude
 ├── longitude
+├── storage_capacity_m3
+├── timezone
 ├── status
-└── accepting_orders
+├── accepting_orders
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+StoreOperationalHistory
+├── id
+├── store_id
+├── store_version
+├── action
+├── previous_status
+├── new_status
+├── accepting_orders
+├── reason
+├── changed_by
+└── changed_at
+
+Phase 3.11 - Zones and bins (V32, verification pending)
+
+StoreZone
+├── id
+├── store_id
+├── name
+├── code
+├── storage_type
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+StoreBin
+├── id
+├── zone_id
+├── bin_code
+├── capacity_m3
+├── occupied_volume_m3
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+Phase 3.12 - Staff (V33, verification pending)
+
+StoreStaff
+├── id
+├── store_id
+├── account_id
+├── designation
+├── status
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+StoreStaffHistory
+├── id
+├── staff_id
+├── staff_version
+├── designation
+├── status
+├── changed_by
+└── changed_at
+
+Phase 3.13 - Operating hours and controls (V34, verification pending)
 
 StoreOperatingHour
 ├── id
@@ -18,27 +92,32 @@ StoreOperatingHour
 ├── day_of_week
 ├── opens_at
 ├── closes_at
-└── is_closed
+├── is_closed
+├── is_24_hours
+├── closes_next_day
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
 
-StoreStaff
+StoreScheduleException
 ├── id
 ├── store_id
-├── account_id
-├── designation
-└── status
+├── exception_date
+├── opens_at
+├── closes_at
+├── is_closed
+├── is_24_hours
+├── closes_next_day
+├── reason
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
 
-StoreZone
-├── id
-├── store_id
-├── name
-├── code
-└── storage_type
-
-StoreBin
-├── id
-├── zone_id
-├── bin_code
-└── status
+Phase 3.14 - Assortment (V35, verification pending)
 
 StoreAssortment
 ├── id
@@ -46,19 +125,61 @@ StoreAssortment
 ├── sku_id
 ├── is_listed
 ├── reorder_level
-└── maximum_stock_level
+├── maximum_stock_level
+├── created_by
+├── updated_by
+├── created_at
+├── updated_at
+└── version
+
+Phase 3.15 - Replenishment requests (V36, verification pending)
+Phase 3.16 - Replenishment review (V36, verification pending)
+Phase 3.17 - Inventory handover (V36 producer, V39 consumer and startup backfill, verification pending)
 
 ReplenishmentRequest
 ├── id
+├── request_number
+├── idempotency_key
+├── request_hash
 ├── store_id
 ├── warehouse_id
 ├── status
 ├── priority
-└── requested_at
+├── requested_by
+├── requested_at
+├── submitted_at
+├── reviewed_by
+├── reviewed_at
+├── review_reason
+├── updated_by
+├── updated_at
+└── version
 
 ReplenishmentRequestItem
 ├── id
 ├── request_id
+├── line_number
 ├── sku_id
+├── sku_code
+├── sku_name
+├── storage_type
 ├── requested_quantity
-└── approved_quantity
+├── approved_quantity
+└── decision_reason
+
+ReplenishmentRequestStatusHistory
+├── id
+├── request_id
+├── request_version
+├── previous_status
+├── new_status
+├── reason
+├── changed_by
+└── changed_at
+
+Quantities are catalog packs. Store owns demand and physical layout. Inventory owns balances and transfers.
+
+Phases 3.24-3.27 - Verification pending
+StoreBin.occupied_volume_m3 changes on physical placement and approved corrections.
+Replenishment suggestions reuse StoreAssortment levels and ReplenishmentRequest drafts.
+Inventory owns placement, counts, adjustments, suggestions, holds and reconciliation (V43-V47).

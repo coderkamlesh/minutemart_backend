@@ -228,6 +228,7 @@ public class CatalogAdminService {
                 request.status(),
                 now);
 
+        sku.updatePackDimensions(request.packLengthCm(), request.packWidthCm(), request.packHeightCm());
         ProductSku saved = productSkuRepository.saveAndFlush(sku);
         eventPublisher.publishEvent(SkuCreatedEvent.builder()
                 .skuId(saved.getId())
@@ -265,6 +266,7 @@ public class CatalogAdminService {
                 request.status(),
                 now);
 
+        sku.updatePackDimensions(request.packLengthCm(), request.packWidthCm(), request.packHeightCm());
         ProductSku saved = productSkuRepository.saveAndFlush(sku);
         if (previousStatus != saved.getStatus()) {
             eventPublisher.publishEvent(SkuStatusChangedEvent.builder()

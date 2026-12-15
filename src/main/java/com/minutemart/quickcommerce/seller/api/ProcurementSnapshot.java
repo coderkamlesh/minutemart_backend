@@ -31,6 +31,7 @@ public record ProcurementSnapshot(Supplier supplier, Agreement agreement, List<I
     @Builder
     public record Item(UUID listingId, long listingVersion, UUID skuId, String skuCode, String skuName,
             String sellerSkuCode, BigDecimal packQuantity, String unitOfMeasure, String storageType,
+            BigDecimal packLengthCm, BigDecimal packWidthCm, BigDecimal packHeightCm,
             boolean perishable, int minimumOrderQuantity, int orderedQuantity, BigDecimal unitSupplyPrice,
             String currency, int leadTimeDays, BigDecimal lineAmount) {}
 }

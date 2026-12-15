@@ -31,6 +31,7 @@ import com.minutemart.quickcommerce.catalog.internal.service.CatalogMediaTransac
 import com.minutemart.quickcommerce.identity.internal.config.JwtAuthenticationConfig;
 import com.minutemart.quickcommerce.identity.internal.config.JwtConfig;
 import com.minutemart.quickcommerce.identity.internal.config.SecurityConfig;
+import com.minutemart.quickcommerce.shared.config.MediaProperties;
 import com.minutemart.quickcommerce.shared.exception.GlobalExceptionHandler;
 import com.minutemart.quickcommerce.shared.media.ImageDownload;
 import com.minutemart.quickcommerce.shared.media.MediaException;
@@ -44,6 +45,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
@@ -60,6 +62,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 @WebMvcTest(controllers = {CatalogMediaAdminController.class, CatalogMediaStorefrontController.class,
         CatalogAdminController.class})
 @Import({SecurityConfig.class, JwtConfig.class, JwtAuthenticationConfig.class, GlobalExceptionHandler.class})
+@EnableConfigurationProperties(MediaProperties.class)
 @ActiveProfiles("dev")
 class CatalogMediaWebTests {
 

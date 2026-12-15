@@ -70,7 +70,8 @@ public class SecurityConfig {
                                 "/api/v1/seller/registration/session",
                                 "/api/v1/customer/registration/complete").permitAll()
                         .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")
-                        .requestMatchers("/api/v1/admin/catalog/**", "/api/v1/admin/sellers/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/catalog/**", "/api/v1/admin/sellers/**",
+                                "/api/v1/admin/warehouses/**", "/api/v1/admin/stores/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 
         return http.build();

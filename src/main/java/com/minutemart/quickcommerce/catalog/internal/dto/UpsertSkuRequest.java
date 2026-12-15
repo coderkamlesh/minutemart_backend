@@ -4,6 +4,7 @@ import com.minutemart.quickcommerce.catalog.api.SkuStatus;
 import com.minutemart.quickcommerce.catalog.api.StorageType;
 import com.minutemart.quickcommerce.catalog.api.UnitOfMeasure;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -35,6 +36,10 @@ public record UpsertSkuRequest(
 
         @DecimalMin(value = "0.001", message = "Gross weight must be greater than zero.")
         BigDecimal grossWeight,
+
+        @Digits(integer = 5, fraction = 3) BigDecimal packLengthCm,
+        @Digits(integer = 5, fraction = 3) BigDecimal packWidthCm,
+        @Digits(integer = 5, fraction = 3) BigDecimal packHeightCm,
 
         @Min(value = 1, message = "Shelf life days must be at least 1.")
         Integer shelfLifeDays,

@@ -1,0 +1,5 @@
+# ADR 0011 — Demand-aware automatic replenishment
+
+Inventory evaluates Store-owned assortment levels every fifteen minutes and on manager refresh. Available plus unexpired reserved transfer packs, transit and accepted unplaced packs is projected supply. At or below reorder, suggest maximum minus projected. Exclude damage and shortage. Drafts, submitted demand and approved but unallocated lines suppress new suggestions without pretending to be physical supply. Match on stable request line IDs, including delayed approvals.
+
+Serialize on Store before Warehouse and account. Keep one live suggestion per SKU. A dismissal holds until inputs change. The manager selects versions, then Inventory recomputes before invoking the existing Store draft use case. The first transaction writes only Store data. A separate transaction marks Inventory suggestions converted. Retry the same selection after interruption: its stable sorted selection hash retrieves the same draft, even if a scan already made the suggestions obsolete. No automatic submission or approval.

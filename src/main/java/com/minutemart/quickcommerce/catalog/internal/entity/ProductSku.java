@@ -3,6 +3,8 @@ package com.minutemart.quickcommerce.catalog.internal.entity;
 import com.minutemart.quickcommerce.catalog.api.SkuStatus;
 import com.minutemart.quickcommerce.catalog.api.StorageType;
 import com.minutemart.quickcommerce.catalog.api.UnitOfMeasure;
+import com.minutemart.quickcommerce.catalog.internal.enums.CatalogErrorCode;
+import com.minutemart.quickcommerce.catalog.internal.exception.CatalogException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -19,6 +21,7 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.http.HttpStatus;
 
 @Entity
 @Table(name = "product_sku", schema = "catalog")
@@ -52,6 +55,15 @@ public class ProductSku {
 
     @Column(name = "gross_weight", precision = 10, scale = 3)
     private BigDecimal grossWeight;
+
+    @Column(name = "pack_length_cm", precision = 8, scale = 3)
+    private BigDecimal packLengthCm;
+
+    @Column(name = "pack_width_cm", precision = 8, scale = 3)
+    private BigDecimal packWidthCm;
+
+    @Column(name = "pack_height_cm", precision = 8, scale = 3)
+    private BigDecimal packHeightCm;
 
     @Column(name = "shelf_life_days")
     private Integer shelfLifeDays;
@@ -127,6 +139,19 @@ public class ProductSku {
                 perishable,
                 status == null ? this.status : status);
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    }
+
+    public void updatePackDimensions(BigDecimal length, BigDecimal width, BigDecimal height) {
+        if (length == null && width == null && height == null) {
+            return;
+        }
+        if (length == null || width == null || height == null
+                || length.signum() <= 0 || width.signum() <= 0 || height.signum() <= 0) {
+            throw new CatalogException(HttpStatus.BAD_REQUEST, CatalogErrorCode.INVALID_PACK_DIMENSIONS);
+        }
+        packLengthCm = length;
+        packWidthCm = width;
+        packHeightCm = height;
     }
 
     private void applyDetails(
