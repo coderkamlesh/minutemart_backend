@@ -1,7 +1,7 @@
 package com.minutemart.quickcommerce.inventory.internal.service;
 
 import com.minutemart.quickcommerce.inventory.internal.enums.AllocationStatus;
-import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferRepository;
+import com.minutemart.quickcommerce.inventory.internal.repository.TransferExpiryQueries;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -14,13 +14,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class TransferExpiryReconciler {
     private static final Logger log = LoggerFactory.getLogger(TransferExpiryReconciler.class);
-    private final StockTransferRepository transfers;
+    private final TransferExpiryQueries transferExpiryQueries;
     private final TransferExpiry expiry;
     private int page;
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
     public void reconcile() {
-        var ids = transfers.expiredReservations(AllocationStatus.RESERVED, InventoryDates.today(), PageRequest.of(page, 25));
+        var ids = transferExpiryQueries.expiredReservations(AllocationStatus.RESERVED, InventoryDates.today(), PageRequest.of(page, 25));
         int failures = 0;
         for (var id : ids) {
             try {

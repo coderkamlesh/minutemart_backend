@@ -6,6 +6,7 @@ import com.minutemart.quickcommerce.inventory.api.InventoryAvailabilityApi;
 import com.minutemart.quickcommerce.inventory.internal.dto.FefoCandidate;
 import com.minutemart.quickcommerce.inventory.internal.enums.StockLocationType;
 import com.minutemart.quickcommerce.inventory.internal.repository.InventoryBatchRepository;
+import com.minutemart.quickcommerce.inventory.internal.repository.StockQueries;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -27,6 +28,7 @@ class InventoryAvailabilityIntegrationTests {
     @Autowired private StockLocations locations;
     @Autowired private InventoryBatchRepository batches;
     @Autowired private StockRepository stocks;
+    @Autowired private StockQueries stockQueries;
     @Autowired private JdbcTemplate jdbc;
 
     private final UUID reference = UUID.randomUUID();
@@ -60,7 +62,7 @@ class InventoryAvailabilityIntegrationTests {
         seed(location, date.minusDays(1), 5, 0, 0);
         seed(location, date.plusDays(1), 5, 3, 2);
 
-        var candidates = stocks.fefo(location, sku, date);
+        var candidates = stockQueries.fefo(location, sku, date);
         assertThat(candidates.stream().map(FefoCandidate::stockId).toList())
                 .isEqualTo(List.of(lastDay, later, undated));
         assertThat(candidates.get(1).availableQuantity()).isEqualTo(3L);

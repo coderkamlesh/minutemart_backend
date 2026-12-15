@@ -11,9 +11,9 @@ import com.minutemart.quickcommerce.inventory.internal.enums.StockLocationType;
 import com.minutemart.quickcommerce.inventory.internal.enums.TransferError;
 import com.minutemart.quickcommerce.inventory.internal.enums.TransferStatus;
 import com.minutemart.quickcommerce.inventory.internal.exception.TransferException;
+import com.minutemart.quickcommerce.inventory.internal.repository.DispatchQueries;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferStatusHistoryRepository;
-import com.minutemart.quickcommerce.inventory.internal.repository.TransferDispatchItemRepository;
 import com.minutemart.quickcommerce.store.api.StoreTransferApi;
 import com.minutemart.quickcommerce.warehouse.api.WarehouseTransferApi;
 import java.util.List;
@@ -33,12 +33,11 @@ public class TransferQuery {
     private final StockTransferStatusHistoryRepository history;
     private final TransferLifecycle lifecycle;
     private final TransferLedger ledger;
-    private final TransferDispatchItemRepository shipments;
+    private final DispatchQueries dispatchQueries;
 
     public TransitPage transit(StockLocationType type, UUID site, TransferActor actor, int page, int size) {
         authorize(type, site, actor);
-        var result = shipments.transit(type == StockLocationType.WAREHOUSE, site, paging(page, size));
-        return new TransitPage(result.getContent().stream().toList(), page, size, result.getTotalElements());
+        return dispatchQueries.transit(type == StockLocationType.WAREHOUSE, site, paging(page, size));
     }
 
     private static PageRequest paging(int page, int size) {

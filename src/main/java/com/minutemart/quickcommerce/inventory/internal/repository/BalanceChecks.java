@@ -5,16 +5,18 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.DataClassRowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
 public class BalanceChecks {
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     public List<Reconciliation.Difference> differences(UUID location, LocalDate today) {
-        return db.sql("""
+        return db.query("""
                 SELECT * FROM (
                 SELECT 'LEDGER' category,s.id resource_id,coalesce((SELECT sum(CASE WHEN m.movement_type IN ('PUTAWAY','TRANSFER_IN','ADJUSTMENT_IN')
                             THEN m.quantity ELSE -m.quantity END) FROM inventory.stock_movement m WHERE m.stock_id=s.id),0) expected_value,
@@ -96,6 +98,9 @@ public class BalanceChecks {
                 JOIN inventory.stock_transfer t ON t.id=d.transfer_id
                 WHERE t.destination_location_id=:location
                 ) checks WHERE expected_value<>actual_value
-                """).param("location", location).param("today", today).query(Reconciliation.Difference.class).list();
+                """,
+                new MapSqlParameterSource("location", location)
+                        .addValue("today", today),
+                new DataClassRowMapper<>(Reconciliation.Difference.class));
     }
 }

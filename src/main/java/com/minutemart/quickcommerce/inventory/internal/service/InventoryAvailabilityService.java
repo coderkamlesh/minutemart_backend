@@ -3,7 +3,7 @@ package com.minutemart.quickcommerce.inventory.internal.service;
 import com.minutemart.quickcommerce.inventory.api.InventoryAvailabilityApi;
 import com.minutemart.quickcommerce.inventory.api.StockAvailability;
 import com.minutemart.quickcommerce.inventory.internal.enums.StockLocationType;
-import com.minutemart.quickcommerce.inventory.internal.repository.StockRepository;
+import com.minutemart.quickcommerce.inventory.internal.repository.StockQueries;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class InventoryAvailabilityService implements InventoryAvailabilityApi {
-    private final StockRepository stocks;
+    private final StockQueries stockQueries;
 
     @Override
     public Map<UUID, StockAvailability> warehouse(UUID warehouseId, Set<UUID> skuIds) {
@@ -37,7 +37,7 @@ class InventoryAvailabilityService implements InventoryAvailabilityApi {
             return Map.of();
         }
         var result = new HashMap<UUID, StockAvailability>();
-        for (var row : stocks.availability(type, referenceId, ids, InventoryDates.today())) {
+        for (var row : stockQueries.availability(type, referenceId, ids, InventoryDates.today())) {
             result.put(row.skuId(), row);
         }
         ids.forEach(id -> result.computeIfAbsent(id, key -> new StockAvailability(key, 0)));

@@ -22,6 +22,7 @@ import com.minutemart.quickcommerce.catalog.internal.enums.ProductStatus;
 import com.minutemart.quickcommerce.catalog.internal.enums.ProductType;
 import com.minutemart.quickcommerce.catalog.internal.repository.AttributeDefinitionRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.BrandRepository;
+import com.minutemart.quickcommerce.catalog.internal.repository.CatalogCandidateQueries;
 import com.minutemart.quickcommerce.catalog.internal.repository.CategoryRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductComplianceRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepository;
@@ -69,6 +70,7 @@ class CatalogQueryServiceTest {
                 brandRepository,
                 productRepository,
                 productSkuRepository,
+                mock(CatalogCandidateQueries.class),
                 skuImageRepository,
                 skuBarcodeRepository,
                 skuAttributeRepository,

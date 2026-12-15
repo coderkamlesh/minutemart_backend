@@ -1,0 +1,3 @@
+serviceability.coverage_scope    one revision anchor per (country_code, postal_code)
+serviceability.store_coverage    ACTIVE/INACTIVE store mappings per postal code with priority 1-1000
+                                 and optimistic version; coverage_scope.revision advances on every write

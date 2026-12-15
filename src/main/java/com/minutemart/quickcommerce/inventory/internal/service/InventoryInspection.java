@@ -14,7 +14,9 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.DataClassRowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -25,7 +27,7 @@ class InventoryInspection {
     private final StoreDemandApi stores;
     private final WarehouseStockApi warehouses;
     private final BalanceChecks checks;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     private record Volume(UUID binId, BigDecimal volume) {}
     private record Dispatch(UUID binId, BigDecimal total, BigDecimal settled) {}
@@ -43,11 +45,13 @@ class InventoryInspection {
         var location = locations.locationId(site.type(), site.id());
         if (location != null) {
             differences.addAll(checks.differences(location, InventoryDates.today()));
-            db.sql("""
+            db.query("""
                     SELECT s.bin_id,sum(s.on_hand_quantity*b.pack_volume_m3) volume
                     FROM inventory.stock s JOIN inventory.inventory_batch b ON b.id=s.batch_id
-                    WHERE s.stock_location_id=? GROUP BY s.bin_id
-                    """).param(location).query(Volume.class).list()
+                    WHERE s.stock_location_id=:location GROUP BY s.bin_id
+                    """,
+                    new MapSqlParameterSource("location", location),
+                    new DataClassRowMapper<>(Volume.class))
                     .forEach(row -> expected.merge(row.binId(), row.volume(), BigDecimal::add));
         }
         var actual = sites.occupancy(site);
@@ -63,10 +67,12 @@ class InventoryInspection {
     private void approvals(UUID store, List<Reconciliation.Difference> issues, boolean recover) {
         var approvals = stores.settledApprovals(store);
         var saved = new HashMap<UUID, Fact>();
-        db.sql("""
+        db.query("""
                 SELECT i.request_item_id id,t.replenishment_request_id parent,i.sku_id resource,i.approved_quantity quantity
-                FROM inventory.stock_transfer_item i JOIN inventory.stock_transfer t ON t.id=i.transfer_id WHERE t.store_id=?
-                """).param(store).query(Fact.class).list().forEach(row -> saved.put(row.id(), row));
+                FROM inventory.stock_transfer_item i JOIN inventory.stock_transfer t ON t.id=i.transfer_id WHERE t.store_id=:store
+                """,
+                new MapSqlParameterSource("store", store),
+                new DataClassRowMapper<>(Fact.class)).forEach(row -> saved.put(row.id(), row));
         var replayed = new HashSet<UUID>();
         for (var line : approvals) {
             var fact = saved.get(line.itemId());
@@ -86,12 +92,14 @@ class InventoryInspection {
                            boolean recover) {
         var placements = warehouses.placements(site);
         var saved = new HashMap<UUID, Fact>();
-        db.sql("""
+        db.query("""
                 SELECT m.reference_id id,s.id parent,s.bin_id resource,m.quantity
                 FROM inventory.stock_movement m JOIN inventory.stock s ON s.id=m.stock_id
                 JOIN inventory.stock_location l ON l.id=s.stock_location_id
-                WHERE l.location_type='WAREHOUSE' AND l.reference_id=? AND m.reference_type='PUTAWAY_ITEM'
-                """).param(site).query(Fact.class).list().forEach(row -> saved.put(row.id(), row));
+                WHERE l.location_type='WAREHOUSE' AND l.reference_id=:site AND m.reference_type='PUTAWAY_ITEM'
+                """,
+                new MapSqlParameterSource("site", site),
+                new DataClassRowMapper<>(Fact.class)).forEach(row -> saved.put(row.id(), row));
         var replayed = new HashSet<UUID>();
         for (var line : placements) {
             var fact = saved.get(line.id());
@@ -115,12 +123,14 @@ class InventoryInspection {
     private void releases(UUID site, List<Reconciliation.Difference> issues, Map<UUID, BigDecimal> expected) {
         var released = new HashMap<UUID, BigDecimal>();
         warehouses.releases(site).forEach(row -> released.put(row.id(), row.releasedVolumeM3()));
-        var sent = db.sql("""
+        var sent = db.query("""
                 SELECT i.bin_id,sum(i.volume_m3) total,
                     sum(CASE WHEN d.dispatched_at<=CURRENT_TIMESTAMP-interval '5 minutes' THEN i.volume_m3 ELSE 0 END) settled
                 FROM inventory.transfer_dispatch_item i JOIN inventory.transfer_dispatch d ON d.id=i.dispatch_id
-                JOIN inventory.stock_transfer t ON t.id=d.transfer_id WHERE t.warehouse_id=? GROUP BY i.bin_id
-                """).param(site).query(Dispatch.class).list();
+                JOIN inventory.stock_transfer t ON t.id=d.transfer_id WHERE t.warehouse_id=:site GROUP BY i.bin_id
+                """,
+                new MapSqlParameterSource("site", site),
+                new DataClassRowMapper<>(Dispatch.class));
         for (var row : sent) {
             var amount = released.getOrDefault(row.binId(), BigDecimal.ZERO);
             released.remove(row.binId());

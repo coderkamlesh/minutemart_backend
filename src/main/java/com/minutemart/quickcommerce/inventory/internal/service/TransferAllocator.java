@@ -6,6 +6,7 @@ import com.minutemart.quickcommerce.inventory.internal.entity.StockTransfer;
 import com.minutemart.quickcommerce.inventory.internal.entity.StockTransferAllocation;
 import com.minutemart.quickcommerce.inventory.internal.entity.StockTransferItem;
 import com.minutemart.quickcommerce.inventory.internal.enums.AllocationStatus;
+import com.minutemart.quickcommerce.inventory.internal.repository.StockQueries;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferAllocationRepository;
 import com.minutemart.quickcommerce.warehouse.api.WarehouseTransferApi;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Component;
 class TransferAllocator {
     private final StockTransferAllocationRepository allocations;
     private final StockRepository stocks;
+    private final StockQueries stockQueries;
     private final WarehouseTransferApi warehouse;
     private final TransferLedger ledger;
 
@@ -49,6 +51,10 @@ class TransferAllocator {
                 changed = true;
             }
         }
+        if (changed) {
+            // FEFO reads must see released packs during a retry.
+            stocks.flush();
+        }
         var assigned = new HashMap<UUID, Long>();
         for (var row : saved) {
             if (row.getStatus() != AllocationStatus.RELEASED) {
@@ -65,7 +71,7 @@ class TransferAllocator {
     }
 
     private boolean reserve(StockTransfer transfer, StockTransferItem line, long needed, LocalDate today) {
-        var candidates = stocks.fefo(transfer.getSourceLocationId(), line.getSkuId(), today);
+        var candidates = stockQueries.fefo(transfer.getSourceLocationId(), line.getSkuId(), today);
         var bins = warehouse.activeBins(transfer.getWarehouseId(),
                 candidates.stream().map(FefoCandidate::binId).collect(Collectors.toSet()));
         long remaining = needed;

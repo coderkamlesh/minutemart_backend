@@ -10,7 +10,8 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,24 +19,27 @@ import org.springframework.stereotype.Component;
 class PhysicalCounts {
     private final StockAuditRepository audits;
     private final StockCorrections corrections;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     void snapshot(UUID id, UUID site) {
-        boolean overlap = db.sql("""
+        boolean overlap = db.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM inventory.stock_count c JOIN inventory.stock_count other
                     ON other.stock_location_id=c.stock_location_id AND other.id<>c.id
-                    WHERE c.id=? AND other.status IN ('IN_PROGRESS','SUBMITTED')
+                    WHERE c.id=:id AND other.status IN ('IN_PROGRESS','SUBMITTED')
                     AND (c.bin_id IS NULL OR other.bin_id IS NULL OR c.bin_id=other.bin_id))
-                """).param(id).query(Boolean.class).single();
+                """,
+                new MapSqlParameterSource("id", id), Boolean.class);
         if (overlap) {
             throw new TransferException(TransferError.STOCK_CONFLICT);
         }
-        int rows = db.sql("""
+        int rows = db.update("""
                 INSERT INTO inventory.stock_count_item(id,stock_count_id,stock_id,expected_quantity,stock_version)
                 SELECT gen_random_uuid(),c.id,s.id,s.on_hand_quantity,s.version
                 FROM inventory.stock_count c JOIN inventory.stock s ON c.stock_location_id=s.stock_location_id
-                WHERE c.id=? AND s.stock_location_id=? AND (c.bin_id IS NULL OR c.bin_id=s.bin_id)
-                """).params(id, site).update();
+                WHERE c.id=:id AND s.stock_location_id=:site AND (c.bin_id IS NULL OR c.bin_id=s.bin_id)
+                """,
+                new MapSqlParameterSource("id", id)
+                        .addValue("site", site));
         if (rows == 0) {
             throw new TransferException(TransferError.STOCK_INVALID);
         }
@@ -44,10 +48,14 @@ class PhysicalCounts {
     void record(UUID id, UUID actor, StockAudit.Readings input) {
         var seen = new HashSet<UUID>();
         for (var line : input.lines()) {
-            if (!seen.add(line.stockId()) || db.sql("""
-                    UPDATE inventory.stock_count_item SET counted_quantity=?,counted_at=CURRENT_TIMESTAMP,counted_by=?
-                    WHERE stock_count_id=? AND stock_id=?
-                    """).params(line.quantity(), actor, id, line.stockId()).update() != 1) {
+            if (!seen.add(line.stockId()) || db.update("""
+                    UPDATE inventory.stock_count_item SET counted_quantity=:quantity,counted_at=CURRENT_TIMESTAMP,counted_by=:actor
+                    WHERE stock_count_id=:id AND stock_id=:stock
+                    """,
+                    new MapSqlParameterSource("quantity", line.quantity())
+                            .addValue("actor", actor)
+                            .addValue("id", id)
+                            .addValue("stock", line.stockId())) != 1) {
                 throw new TransferException(TransferError.STOCK_INVALID);
             }
         }
@@ -59,15 +67,18 @@ class PhysicalCounts {
             throw new TransferException(TransferError.STOCK_INVALID);
         }
         // Block new balance FKs as well as checking versions of existing rows.
-        db.sql("""
+        db.queryForObject("""
                 SELECT l.id FROM inventory.stock_location l JOIN inventory.stock_count c ON c.stock_location_id=l.id
-                WHERE c.id=? FOR UPDATE OF l
-                """).param(id).query(UUID.class).single();
-        var current = db.sql("""
+                WHERE c.id=:id FOR UPDATE OF l
+                """,
+                new MapSqlParameterSource("id", id), UUID.class);
+        var current = db.query("""
                 SELECT s.id,s.version FROM inventory.stock s JOIN inventory.stock_count c
                     ON c.stock_location_id=s.stock_location_id
-                WHERE c.id=? AND (c.bin_id IS NULL OR c.bin_id=s.bin_id) ORDER BY s.id FOR UPDATE OF s
-                """).param(id).query((rs, row) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list();
+                WHERE c.id=:id AND (c.bin_id IS NULL OR c.bin_id=s.bin_id) ORDER BY s.id FOR UPDATE OF s
+                """,
+                new MapSqlParameterSource("id", id),
+                (rs, row) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2)));
         if (current.size() != lines.size()) {
             throw new TransferException(TransferError.STOCK_CONFLICT);
         }

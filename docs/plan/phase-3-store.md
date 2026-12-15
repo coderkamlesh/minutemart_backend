@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · [Store schema](../../src/main/java/com/minutemart/quickcommerce/store/internal/schema.txt)
 
-**Implemented, verification pending.** See [transfers and placement](phase-3-transfers.md) and [inventory operations](phase-3-inventory-operations.md).
+**Implemented, tests pass (full `mvn test`, 2026-12-15).** See [transfers and placement](phase-3-transfers.md) and [inventory operations](phase-3-inventory-operations.md).
 
 ## 3.10 — Dark store management (V31)
 
@@ -36,7 +36,7 @@ Example POST (replace the warehouse ID):
 
 Verify V31, module boundaries, ADMIN isolation, inactive/missing warehouses, concurrent duplicate creation, stale edits, transition history rollback and order intake on reactivation.
 
-## 3.11 — Zones and bins (V32, implemented, verification pending)
+## 3.11 — Zones and bins (V32, implemented, tests passing)
 
 - ADMIN zones: `/api/v1/admin/stores/{storeId}/zones`. POST `{"code":"COLD","details":{"name":"Cold room","storageType":"CHILLED"}}`.
 - ADMIN bins: append `/{zoneId}/bins`. POST `{"binCode":"C-01","details":{"capacityM3":12.5}}`. Occupied volume starts at zero and is read-only.
@@ -46,7 +46,7 @@ Verify V31, module boundaries, ADMIN isolation, inactive/missing warehouses, con
 
 ADMIN manages zones and bins. Codes are immutable and unique within the parent. Use catalog storage types. Require active ancestors for activation and use. Lock the store before layout changes and downsizing. Count all bins against capacity, including inactive bins. Enforce 0 ≤ occupied ≤ capacity in m³. Relocate stock before disabling occupied storage. Verify concurrent capacity allocation and parent isolation.
 
-## 3.12 — Staff (V33, implemented, verification pending)
+## 3.12 — Staff (V33, implemented, tests passing)
 
 ADMIN base: `/api/v1/admin/stores/{storeId}/staff`.
 
@@ -58,7 +58,7 @@ ADMIN base: `/api/v1/admin/stores/{storeId}/staff`.
 
 ADMIN assigns an active account once per active store. Keep assignment versions and history. MANAGER maps to STORE_MANAGER; RECEIVER, STORE_KEEPER, PICKER, PACKER and DISPATCHER map to STORE_STAFF. Follow [ADR 0005](../adr/0005-warehouse-staff-roles.md) for identity reconciliation, retries and last-assignment revocation. Check live account, assignment, store and claim on each operation. Verify multi-store grants and delayed events.
 
-## 3.13 — Hours and controls (V34, implemented, verification pending)
+## 3.13 — Hours and controls (V34, implemented, tests passing)
 
 All writes take the latest `?version=...` from `storeVersion` (the dark store version). Store edits, calendar edits and manual controls share this version. Reload on conflict. All dates and times use Asia/Kolkata.
 
@@ -90,7 +90,7 @@ ADMIN or active assigned MANAGER: GET `/api/v1/stores/{storeId}/order-intake`. P
 
 Pending: V34, module boundaries, calendar tests, authorization and assignment isolation, stale concurrent writes, rollback with history, exception deletion, and pause/deactivate/reactivate behavior.
 
-## 3.14 — Assortment (V35, implemented, verification pending)
+## 3.14 — Assortment (V35, implemented, tests passing)
 
 ADMIN or an active assigned MANAGER with STORE_MANAGER: `/api/v1/stores/{storeId}/assortment`.
 
@@ -102,7 +102,7 @@ ADMIN or an active assigned MANAGER with STORE_MANAGER: `/api/v1/stores/{storeId
 
 Pending: V35, module boundaries, level tests, manager isolation, stale writes, concurrent duplicate creation, changing storage compatibility, inactive SKU filtering and stock preservation.
 
-## 3.15 — Manual requests (V36, implemented, verification pending)
+## 3.15 — Manual requests (V36, implemented, tests passing)
 
 Base: `/api/v1/stores/{storeId}/replenishment-requests`. All routes require STORE_MANAGER and a current MANAGER assignment for the active store and active account. ADMIN alone is insufficient.
 
@@ -127,7 +127,7 @@ POST a draft with 1–500 distinct SKUs and positive whole pack counts. Priority
 
 Pending: V36, module boundaries, lifecycle and replay tests, manager isolation, concurrent creation, stale edits, replacement rollback, deactivated storage, warehouse reassignment and competing submit/cancel operations.
 
-## 3.16 — Review (implemented using V36, verification pending)
+## 3.16 — Review (implemented using V36, tests passing)
 
 Base: `/api/v1/warehouses/{warehouseId}/replenishment-requests`. Requires WAREHOUSE_MANAGER and a current MANAGER assignment at the active source warehouse, with an active account. ADMIN alone cannot review. Store owns the request; warehouse::api checks access using the authenticated actor.
 
@@ -149,7 +149,7 @@ Full quantities on all lines yield APPROVED, all zero yields REJECTED, otherwise
 
 Pending: review unit tests, module verification, warehouse isolation, inactive assignments, priority ordering, invalid line rollback, concurrent reviews, cancellation races and history consistency.
 
-## 3.17 — Inventory handover (Store producer implemented, verification pending)
+## 3.17 — Inventory handover (Store producer implemented, tests passing)
 
 Review publishes one immutable `store::events` → `ReplenishmentRequestApprovedEvent` in the review transaction for APPROVED and PARTIALLY_APPROVED requests. The payload includes the original source and destination, request ID and version, priority, reviewer, time and positive approved lines with stable item IDs and pack quantities. A rejected or cancelled request produces no authorization. Review endpoints are unchanged.
 

@@ -13,8 +13,8 @@ import com.minutemart.quickcommerce.seller.internal.enums.DocumentState;
 import com.minutemart.quickcommerce.seller.internal.enums.ListingStatus;
 import com.minutemart.quickcommerce.seller.internal.enums.SellerAddressType;
 import com.minutemart.quickcommerce.seller.internal.enums.SellerStatus;
+import com.minutemart.quickcommerce.seller.internal.repository.AgreementQueries;
 import com.minutemart.quickcommerce.seller.internal.repository.SellerAddressRepository;
-import com.minutemart.quickcommerce.seller.internal.repository.SellerAgreementRepository;
 import com.minutemart.quickcommerce.seller.internal.repository.SellerBankAccountRepository;
 import com.minutemart.quickcommerce.seller.internal.repository.SellerDocumentRepository;
 import com.minutemart.quickcommerce.seller.internal.repository.SellerListingRepository;
@@ -40,7 +40,7 @@ public class SupplierComparisonService {
     private final SellerAddressRepository addresses;
     private final SellerDocumentRepository documents;
     private final SellerBankAccountRepository accounts;
-    private final SellerAgreementRepository agreements;
+    private final AgreementQueries agreementQueries;
 
     public ListingPage<SupplierOffer> compare(UUID skuId, int page, int size) {
         access.requireActiveSku(skuId);
@@ -59,7 +59,7 @@ public class SupplierComparisonService {
                 .stream().map(SellerAddress::getSellerId).collect(Collectors.toSet());
         var banks = accounts.findBySellerIdIn(ids).stream()
                 .collect(Collectors.toMap(SellerBankAccount::getSellerId, Function.identity()));
-        var current = agreements.withCurrentAgreement(ids, AgreementStatus.ACCEPTED, SellerAgreement.businessDate(now));
+        var current = agreementQueries.withCurrentAgreement(ids, AgreementStatus.ACCEPTED, SellerAgreement.businessDate(now));
         var evidence = documents.findBySellerIdInAndStateIn(ids, Set.of(DocumentState.ACTIVE, DocumentState.STAGED))
                 .stream().collect(Collectors.groupingBy(SellerDocument::getSellerId));
         return rows.stream().map(row -> {

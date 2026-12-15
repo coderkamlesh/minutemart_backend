@@ -106,6 +106,12 @@ class TransferWorkflowIntegrationTests {
         assertThat(replay.postingId()).isEqualTo(posted.postingId());
         var transit = query.transit(StockLocationType.STORE, store, actor, 0, 20);
         assertThat(transit.lines().getFirst().outstandingQuantity()).isEqualTo(10L);
+        assertThat(transit.totalElements()).isEqualTo(1L);
+        assertThat(transit.lines().getFirst().dispatchId()).isEqualTo(posted.postingId());
+        assertThat(transit.lines().getFirst().dispatchedAt()).isNotNull();
+        var next = query.transit(StockLocationType.STORE, store, actor, 1, 1);
+        assertThat(next.lines()).isEmpty();
+        assertThat(next.totalElements()).isEqualTo(1L);
 
         var shipmentId = posted.details().shipments().getFirst().id();
         var receipt = new TransferReceiptRequest("delivery-1", List.of(TransferReceiptRequest.Line.builder()
@@ -124,6 +130,7 @@ class TransferWorkflowIntegrationTests {
         assertThat(result.details().items().getFirst().accepted()).isEqualTo(10L);
         assertThat(result.details().items().getFirst().pending()).isEqualTo(2L);
         assertThat(result.details().items().getFirst().inTransit()).isEqualTo(0L);
+        assertThat(query.transit(StockLocationType.STORE, store, actor, 0, 20).totalElements()).isZero();
         assertThat(availability.store(store, sku).availableQuantity()).isEqualTo(0L);
         creation.receive(approval);
         assertThat(transfer.getVersion()).isEqualTo(result.details().transfer().version());

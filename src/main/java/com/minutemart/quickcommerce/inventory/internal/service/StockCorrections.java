@@ -9,6 +9,7 @@ import com.minutemart.quickcommerce.inventory.internal.enums.TransferError;
 import com.minutemart.quickcommerce.inventory.internal.exception.TransferException;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockAuditRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockMovementRepository;
+import com.minutemart.quickcommerce.inventory.internal.repository.StockQueries;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,30 +17,42 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class StockCorrections {
     private final StockRepository stocks;
+    private final StockQueries stockQueries;
     private final StockMovementRepository movements;
     private final StockAuditRepository audits;
     private final StockSites sites;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     UUID request(UUID location, UUID requester, StockAudit.Adjustment input, String hash, UUID countId) {
         var stock = balance(location, input.stockId());
         validate(stock, input.reasonType(), input.quantityDelta());
         UUID id = UUID.randomUUID();
-        db.sql("""
+        db.update("""
                 INSERT INTO inventory.stock_adjustment
                 (id,stock_location_id,status,idempotency_key,request_hash,requested_by,stock_id,stock_version,
                  quantity_delta,reason_type,reason,count_item_id)
-                VALUES (?,?,'PENDING_APPROVAL',?,?,?,?,?,?,?,?,
-                    (SELECT id FROM inventory.stock_count_item WHERE stock_count_id=? AND stock_id=?))
-                """).params(id, location, input.idempotencyKey(), hash, requester, input.stockId(), stock.getVersion(),
-                        input.quantityDelta(), input.reasonType().name(), input.reason(), countId, input.stockId()).update();
+                VALUES (:id,:location,'PENDING_APPROVAL',:key,:hash,:requester,:stock,:version,:delta,:type,:reason,
+                    (SELECT id FROM inventory.stock_count_item WHERE stock_count_id=:countId AND stock_id=:stock))
+                """,
+                new MapSqlParameterSource("id", id)
+                        .addValue("location", location)
+                        .addValue("key", input.idempotencyKey())
+                        .addValue("hash", hash)
+                        .addValue("requester", requester)
+                        .addValue("stock", input.stockId())
+                        .addValue("version", stock.getVersion())
+                        .addValue("delta", input.quantityDelta())
+                        .addValue("type", input.reasonType().name())
+                        .addValue("reason", input.reason())
+                        .addValue("countId", countId));
         audits.log(AuditKind.ADJUSTMENT, id, 0, null, "PENDING_APPROVAL", "create", requester, input.reason());
         return id;
     }
@@ -73,7 +86,7 @@ class StockCorrections {
         var reason = AdjustmentReason.valueOf(change.reasonType());
         long delta = change.quantityDelta();
         validate(stock, reason, delta);
-        var lot = stocks.transferLots(Set.of(stock.getId())).getFirst();
+        var lot = stockQueries.transferLots(Set.of(stock.getId())).getFirst();
         boolean expired = InventoryDates.expired(lot.expiryDate(), InventoryDates.today());
         if (reason == AdjustmentReason.EXPIRY && !expired) {
             throw new TransferException(TransferError.STOCK_INVALID);
@@ -81,6 +94,10 @@ class StockCorrections {
         sites.adjust(site, stock.getBinId(), lot.packVolumeM3().multiply(BigDecimal.valueOf(delta)), reviewer);
         stock.correct(delta, expired);
         movements.save(new StockMovement(stock.getId(), reason.movement(delta), id, Math.abs(delta), reviewer, Instant.now()));
+    }
+
+    void flushBalances() {
+        stocks.flush();
     }
 
     void applyVariance(StockSite site, UUID location, StockAudit.Header count, StockAudit.Balance line, UUID reviewer) {

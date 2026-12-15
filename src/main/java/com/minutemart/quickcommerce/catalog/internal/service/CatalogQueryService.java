@@ -24,6 +24,7 @@ import com.minutemart.quickcommerce.catalog.internal.enums.ProductStatus;
 import com.minutemart.quickcommerce.catalog.internal.exception.CatalogException;
 import com.minutemart.quickcommerce.catalog.internal.repository.AttributeDefinitionRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.BrandRepository;
+import com.minutemart.quickcommerce.catalog.internal.repository.CatalogCandidateQueries;
 import com.minutemart.quickcommerce.catalog.internal.repository.CategoryRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductComplianceRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepository;
@@ -32,6 +33,8 @@ import com.minutemart.quickcommerce.catalog.internal.repository.SkuAttributeRepo
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuBarcodeRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
 import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,11 +59,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogQueryService implements CatalogSkuApi {
 
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_CANDIDATE_LIMIT = 100;
+    private static final int MAX_KEYWORD_LENGTH = 100;
+    private static final char CURSOR_SEPARATOR = '\u0000';
 
     private final CategoryRepository categoryRepository;
     private final BrandRepository brandRepository;
     private final ProductRepository productRepository;
     private final ProductSkuRepository productSkuRepository;
+    private final CatalogCandidateQueries candidates;
     private final SkuImageRepository skuImageRepository;
     private final SkuBarcodeRepository skuBarcodeRepository;
     private final SkuAttributeRepository skuAttributeRepository;
@@ -154,7 +161,32 @@ public class CatalogQueryService implements CatalogSkuApi {
         if (skuIds == null || skuIds.isEmpty()) {
             return Collections.emptyMap();
         }
-        List<ProductSku> skus = productSkuRepository.findAllById(skuIds);
+        return snapshotsFor(productSkuRepository.findAllById(skuIds));
+    }
+
+    @Override
+    public SkuCandidatePage findPublishedCandidates(SkuCandidateQuery query) {
+        if (query == null || query.limit() < 1 || query.limit() > MAX_CANDIDATE_LIMIT) {
+            throw new IllegalArgumentException("Candidate limit must be between 1 and 100.");
+        }
+        Cursor after = decodeCursor(query.cursor());
+        List<SkuSnapshot> rows = candidates.findPublishedCandidates(
+                keywordPattern(normalizeKeyword(query.keyword())),
+                SkuStatus.ACTIVE,
+                ProductStatus.ACTIVE,
+                after.productName(),
+                after.skuId(),
+                PageRequest.of(0, query.limit() + 1));
+        boolean hasMore = rows.size() > query.limit();
+        List<SkuSnapshot> page = hasMore ? rows.subList(0, query.limit()) : rows;
+        List<SkuCandidate> items = page.stream()
+                .map(snapshot -> new SkuCandidate(
+                        snapshot, encodeCursor(snapshot.productName(), snapshot.id())))
+                .toList();
+        return new SkuCandidatePage(items, hasMore);
+    }
+
+    private Map<UUID, SkuSnapshot> snapshotsFor(List<ProductSku> skus) {
         if (skus.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -203,6 +235,56 @@ public class CatalogQueryService implements CatalogSkuApi {
     @Override
     public boolean existsActiveSku(UUID skuId) {
         return skuId != null && productSkuRepository.existsByIdAndStatus(skuId, SkuStatus.ACTIVE);
+    }
+
+    private static String normalizeKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return null;
+        }
+        String normalized = keyword.trim();
+        if (normalized.length() > MAX_KEYWORD_LENGTH) {
+            throw new IllegalArgumentException("Candidate keyword must be at most 100 characters.");
+        }
+        return normalized;
+    }
+
+    private static String keywordPattern(String keyword) {
+        if (keyword == null) {
+            return "%";
+        }
+        StringBuilder pattern = new StringBuilder("%");
+        for (char character : keyword.toLowerCase(Locale.ROOT).toCharArray()) {
+            if (character == '!' || character == '%' || character == '_') {
+                pattern.append('!');
+            }
+            pattern.append(character);
+        }
+        return pattern.append('%').toString();
+    }
+
+    private record Cursor(String productName, UUID skuId) {
+    }
+
+    private static Cursor decodeCursor(String cursor) {
+        if (cursor == null || cursor.isBlank()) {
+            return new Cursor("", new UUID(0, 0));
+        }
+        try {
+            String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            int separator = raw.lastIndexOf(CURSOR_SEPARATOR);
+            if (separator < 0) {
+                throw new IllegalArgumentException("Cursor separator is missing.");
+            }
+            return new Cursor(raw.substring(0, separator), UUID.fromString(raw.substring(separator + 1)));
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("Candidate cursor is invalid.");
+        }
+    }
+
+    private static String encodeCursor(String productName, UUID skuId) {
+        String raw = productName + CURSOR_SEPARATOR + skuId;
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
     private Optional<Product> findActiveProductBySlugOrId(String slugOrId) {

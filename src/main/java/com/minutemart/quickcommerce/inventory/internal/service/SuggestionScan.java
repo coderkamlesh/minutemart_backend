@@ -1,6 +1,5 @@
 package com.minutemart.quickcommerce.inventory.internal.service;
 
-import com.minutemart.quickcommerce.inventory.internal.dto.Suggestion;
 import com.minutemart.quickcommerce.store.api.StoreDemandApi;
 import java.util.UUID;
 import lombok.AccessLevel;

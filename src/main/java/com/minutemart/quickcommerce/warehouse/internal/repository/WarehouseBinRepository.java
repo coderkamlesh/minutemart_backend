@@ -43,10 +43,4 @@ public interface WarehouseBinRepository extends JpaRepository<WarehouseBin, UUID
             order by x.binCode
             """)
     Page<WarehouseBin> list(@Param("parent") UUID parent, @Param("status") WarehouseStatus status, Pageable pageable);
-
-    @Query("""
-            select sum(b.capacityM3) from WarehouseBin b
-            where b.zoneId in (select z.id from WarehouseZone z where z.warehouseId = :warehouseId)
-            """)
-    Optional<BigDecimal> allocatedCapacity(@Param("warehouseId") UUID warehouseId);
 }

@@ -6,6 +6,8 @@ import static com.minutemart.quickcommerce.catalog.internal.enums.MediaOwnerType
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.minutemart.quickcommerce.catalog.api.CatalogSkuApi;
+import com.minutemart.quickcommerce.catalog.api.SkuCandidateQuery;
 import com.minutemart.quickcommerce.catalog.api.SkuStatus;
 import com.minutemart.quickcommerce.catalog.api.StorageType;
 import com.minutemart.quickcommerce.catalog.api.UnitOfMeasure;
@@ -108,6 +110,7 @@ class ManagedMediaIntegrationTests {
     @Autowired private ProfileImageAttachmentRepository profileAttachments;
     @Autowired private StorageObjectRepository storedObjects;
     @Autowired private CatalogAdminService catalogAdmin;
+    @Autowired private CatalogSkuApi catalogCandidates;
     @Autowired private CatalogMediaService catalogMedia;
     @Autowired private CatalogMediaTransactions catalogTransactions;
     @Autowired private CatalogMediaReconciler catalogReconciler;
@@ -192,6 +195,20 @@ class ManagedMediaIntegrationTests {
         assertThat(skuResponse.imageUrl()).isEqualTo(
                 "/api/v1/catalog/_managed-media/skus/" + fixture.skuId() + "/images/" + sku.getImageId());
         assertThat(skuResponse.isPrimary()).isTrue();
+
+        // Both fixture codes contain the same unique suffix and share a product name.
+        String keyword = skus.findById(fixture.skuId()).orElseThrow().getSkuCode();
+        var firstPage = catalogCandidates.findPublishedCandidates(new SkuCandidateQuery(keyword, null, 1));
+        assertThat(firstPage.hasMore()).isTrue();
+        var firstCandidate = firstPage.items().getFirst();
+        var secondPage = catalogCandidates.findPublishedCandidates(
+                new SkuCandidateQuery(keyword, firstCandidate.cursor(), 1));
+        assertThat(secondPage.hasMore()).isFalse();
+        var secondCandidate = secondPage.items().getFirst();
+        assertThat(List.of(firstCandidate.sku().id(), secondCandidate.sku().id()))
+                .containsExactlyInAnyOrder(fixture.skuId(), fixture.otherSkuId());
+        var withImage = firstCandidate.sku().id().equals(fixture.skuId()) ? firstCandidate : secondCandidate;
+        assertThat(withImage.sku().primaryImageUrl()).isEqualTo(skuResponse.imageUrl());
         assertThat(catalogTransactions.categoryResponse(fixture.categoryId()).imageUrl()).isEqualTo(
                 "/api/v1/catalog/_managed-media/categories/" + fixture.categoryId() + "/" + category.getId());
         assertThat(catalogTransactions.brandResponse(fixture.brandId()).logoUrl()).isEqualTo(

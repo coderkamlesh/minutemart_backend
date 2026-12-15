@@ -5,7 +5,8 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -14,19 +15,20 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class OrderExpiryScan {
     private final StockReservationApi reservations;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     @Scheduled(initialDelay = 60_000, fixedDelay = 60_000)
     public void expire() {
-        var due = db.sql("""
+        var due = db.queryForList("""
                 SELECT r.order_id FROM inventory.stock_reservation r WHERE r.status='ACTIVE'
                   AND (r.expires_at<=CURRENT_TIMESTAMP OR EXISTS (
                     SELECT 1 FROM inventory.stock_reservation_item i
                     JOIN inventory.stock_reservation_allocation a ON a.reservation_item_id=i.id
                     JOIN inventory.stock s ON s.id=a.stock_id JOIN inventory.inventory_batch b ON b.id=s.batch_id
-                    WHERE i.reservation_id=r.id AND b.expiry_date<?))
+                    WHERE i.reservation_id=r.id AND b.expiry_date<:today))
                 ORDER BY r.expires_at,r.id LIMIT 250
-                """).param(InventoryDates.today()).query(UUID.class).list();
+                """,
+                new MapSqlParameterSource("today", InventoryDates.today()), UUID.class);
         for (var order : due) {
             try {
                 reservations.getByOrderId(order);

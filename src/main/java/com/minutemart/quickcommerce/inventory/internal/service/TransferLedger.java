@@ -17,7 +17,7 @@ import com.minutemart.quickcommerce.inventory.internal.entity.StockTransferItem;
 import com.minutemart.quickcommerce.inventory.internal.entity.TransferDispatchItem;
 import com.minutemart.quickcommerce.inventory.internal.enums.AllocationStatus;
 import com.minutemart.quickcommerce.inventory.internal.enums.TransferStatus;
-import com.minutemart.quickcommerce.inventory.internal.repository.StockRepository;
+import com.minutemart.quickcommerce.inventory.internal.repository.StockQueries;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferAllocationRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferItemRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.TransferDiscrepancyRepository;
@@ -46,7 +46,7 @@ class TransferLedger {
     private final TransferReceiptRepository receipts;
     private final TransferReceiptItemRepository receiptItems;
     private final TransferDiscrepancyRepository discrepancies;
-    private final StockRepository stocks;
+    private final StockQueries stockQueries;
 
     // The caller holds the transfer lock. Read each collection once, without a Cartesian join.
     TransferDetails details(StockTransfer transfer) {
@@ -79,7 +79,7 @@ class TransferLedger {
         if (stockIds.isEmpty()) {
             return Map.of();
         }
-        return stocks.transferLots(stockIds).stream().collect(Collectors.toMap(TransferLot::stockId, Function.identity()));
+        return stockQueries.transferLots(stockIds).stream().collect(Collectors.toMap(TransferLot::stockId, Function.identity()));
     }
 
     static List<TransferProgress> progress(List<StockTransferItem> items, List<StockTransferAllocation> allocations,

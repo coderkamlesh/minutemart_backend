@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · [Approval contract](../adr/0007-store-inventory-replenishment.md) · [Posting and recovery](../adr/0008-stock-transfer-posting.md)
 
-**Implemented, verification pending.** Transfer migrations: V39–V43. All quantities are positive whole catalog packs except decision fields, which may be zero.
+**Implemented, tests pass (full `mvn test`, 2026-12-15).** Transfer migrations: V39–V43. All quantities are positive whole catalog packs except decision fields, which may be zero.
 
 ## 3.20 — Approval and FEFO allocation (V39)
 
@@ -43,10 +43,10 @@ For 100 dispatched, this leaves 5 in transit, records 5 damaged and stages 90 fo
 
 Store MANAGER: PATCH `/{id}/discrepancies/{discrepancyId}/resolve` with `{"resolution":"REOPEN_TRANSIT","reason":"Carton found in vehicle"}`. For shortage use LOST or REOPEN_TRANSIT; for damage use DISPOSED after physical disposal. A decision closes the whole case once. Reopened packs need a separate receipt. Accepted packs are not available for sale until 3.24.
 
-## Verification pending
+## Verification
 
-Check V39–V42 and module boundaries. Exercise old approvals, duplicate live/backfill delivery, conflicting payloads, site and role isolation, concurrent last-pack reservations, expiry while reserved, stale versions, rollback of a multi-line posting, late capacity events, split dispatch, partial receipt, explicit shortages, late arrivals and damage disposal. Reconcile one outgoing movement per dispatch line and zero store receipts posted to stock before putaway. Check V43 split placement, rollback and duplicate movement protection.
+`mvn test` passed on 2026-12-15. Check V39–V42 and module boundaries. Exercise old approvals, duplicate live/backfill delivery, conflicting payloads, site and role isolation, concurrent last-pack reservations, expiry while reserved, stale versions, rollback of a multi-line posting, late capacity events, split dispatch, partial receipt, explicit shortages, late arrivals and damage disposal. Reconcile one outgoing movement per dispatch line and zero store receipts posted to stock before putaway. Check V43 split placement, rollback and duplicate movement protection.
 
-## 3.24 — Store putaway (V43, verification pending)
+## 3.24 — Store putaway (V43, tests passing)
 
 STORE_KEEPER or MANAGER: GET /pending-putaway?page=0 (100 lines), /{transfer}/receipts/{receipt}/putaway, /{transfer}/receipts/{receipt}/items/{item}/compatible-bins and /{transfer}/putaways/{id} under the store transfer base. STORE_KEEPER: POST /{transfer}/receipts/{receipt}/putaways?version=... with `{"idempotencyKey":"put-1","lines":[{"receiptItemId":"<uuid>","binId":"<uuid>","quantity":3}]}`. Use distinct receipt item/bin pairs. Repeat the ordered payload and key for a replay. See [ADR 0009](../adr/0009-store-placement.md).

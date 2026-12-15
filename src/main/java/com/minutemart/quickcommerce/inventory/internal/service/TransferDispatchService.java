@@ -15,6 +15,7 @@ import com.minutemart.quickcommerce.inventory.internal.enums.MovementType;
 import com.minutemart.quickcommerce.inventory.internal.enums.TransferAction;
 import com.minutemart.quickcommerce.inventory.internal.enums.TransferError;
 import com.minutemart.quickcommerce.inventory.internal.exception.TransferException;
+import com.minutemart.quickcommerce.inventory.internal.repository.DispatchQueries;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockMovementRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockRepository;
 import com.minutemart.quickcommerce.inventory.internal.repository.StockTransferAllocationRepository;
@@ -44,6 +45,7 @@ public class TransferDispatchService {
     private final StockTransferAllocationRepository allocations;
     private final TransferDispatchRepository dispatches;
     private final TransferDispatchItemRepository shipments;
+    private final DispatchQueries dispatchQueries;
     private final StockRepository stocks;
     private final StockMovementRepository movements;
     private final TransferLedger ledger;
@@ -83,7 +85,8 @@ public class TransferDispatchService {
             post(dispatch, allocation, lot);
         }
         lifecycle.record(transfer, TransferAction.DISPATCHED, dispatch.getId(), actor.accountId());
-        var totals = shipments.dispatchedVolumes(bins.keySet()).stream()
+        // lifecycle.record flushes the dispatch lines before this JDBC aggregate.
+        var totals = dispatchQueries.dispatchedVolumes(bins.keySet()).stream()
                 .collect(Collectors.toMap(DispatchVolume::binId, DispatchVolume::total));
         events.publishEvent(new TransferDispatchedEvent(warehouseId, dispatch.getId(), actor.accountId(), totals));
         return new TransferPosting(dispatch.getId(), true, ledger.details(transfer));

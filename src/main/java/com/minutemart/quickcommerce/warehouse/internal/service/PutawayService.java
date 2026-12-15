@@ -43,6 +43,8 @@ public class PutawayService {
                 request.idempotencyKey(), hash, actor.accountId()));
         var lines = allocation.allocate(putaway, request.lines(), available);
         var saved = lines.stream().map(items::save).map(PutawayLine::from).toList();
+        // The handover reads the persisted line snapshots through JDBC.
+        items.flush();
         handover.publish(putaway, saved.size());
         return new Result(new PutawayDetails(PutawaySummary.from(putaway), saved), true);
     }

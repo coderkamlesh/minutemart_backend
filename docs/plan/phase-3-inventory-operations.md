@@ -2,7 +2,7 @@
 
 [Roadmap](README.md) · [Transfers and putaway](phase-3-transfers.md)
 
-Implemented, verification pending. Use authenticated requests with the current site assignment and role. ADMIN alone is insufficient. Scope all routes below to `/api/v1/warehouses/{siteId}` or `/api/v1/stores/{siteId}`, except suggestions (Store only). Page is zero-based, 100 records. Quantities are whole catalog packs. Volume is cubic metres.
+Implemented, tests pass (full `mvn test`, 2026-12-15). Use authenticated requests with the current site assignment and role. ADMIN alone is insufficient. Scope all routes below to `/api/v1/warehouses/{siteId}` or `/api/v1/stores/{siteId}`, except suggestions (Store only). Page is zero-based, 100 records. Quantities are whole catalog packs. Volume is cubic metres.
 
 ## 3.25 — Counts and adjustments (V44)
 
@@ -32,7 +32,9 @@ Available 10 + valid incoming 15 at reorder 30 and maximum 100 yields 75. Never 
 - Scheduled scans page site IDs. Each site reconciliation reads that site's historical source facts and can hold the site lock while comparing them. Measure large-site execution time and lock contention before rollout.
 - Confirmed customer holds require an explicit release until physical fulfillment is implemented. No customer checkout endpoint is exposed here.
 
-## Verification pending
+## Verification
+
+`mvn test` passed on 2026-12-15.
 
 - Apply V43–V47 to empty and V42 databases. Validate schemas, named interfaces, module cycles, startup, scheduled jobs and authorization.
 - Exercise split placement, exact capacity, expired staging, simultaneous placement, duplicate/conflicting replay and multi-line rollback.

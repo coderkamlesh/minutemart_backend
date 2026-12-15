@@ -1,11 +1,8 @@
 package com.minutemart.quickcommerce.inventory.internal.repository;
 
 import com.minutemart.quickcommerce.inventory.internal.entity.StockTransfer;
-import com.minutemart.quickcommerce.inventory.internal.enums.AllocationStatus;
 import com.minutemart.quickcommerce.inventory.internal.enums.TransferStatus;
 import jakarta.persistence.LockModeType;
-import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -36,13 +33,5 @@ public interface StockTransferRepository extends JpaRepository<StockTransfer, UU
             order by t.dispatchedAt desc, t.id
             """)
     Page<StockTransfer> inbound(@Param("store") UUID store, @Param("status") TransferStatus status,
-            Pageable page);
-
-    @Query("""
-            select distinct i.transferId from StockTransferAllocation a, StockTransferItem i, Stock s, InventoryBatch b
-            where a.transferItemId = i.id and a.stockId = s.id and s.batchId = b.id
-                and a.status = :reserved and b.expiryDate < :today order by i.transferId
-            """)
-    List<UUID> expiredReservations(@Param("reserved") AllocationStatus reserved, @Param("today") LocalDate today,
             Pageable page);
 }

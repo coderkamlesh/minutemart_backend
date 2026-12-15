@@ -24,10 +24,4 @@ public interface StoreBinRepository extends JpaRepository<StoreBin, UUID> {
             order by x.binCode
             """)
     Page<StoreBin> list(@Param("parent") UUID parent, @Param("status") DarkStoreStatus status, Pageable pageable);
-
-    @Query("""
-            select sum(b.capacityM3) from StoreBin b
-            where b.zoneId in (select z.id from StoreZone z where z.storeId = :storeId)
-            """)
-    Optional<BigDecimal> allocatedCapacity(@Param("storeId") UUID storeId);
 }

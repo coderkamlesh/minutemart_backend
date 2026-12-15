@@ -10,7 +10,8 @@ import com.minutemart.quickcommerce.inventory.internal.repository.StockAuditRepo
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +23,7 @@ public class StockAuditService {
     private final StockAuditRepository audits;
     private final PhysicalCounts counts;
     private final StockCorrections corrections;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     public List<StockAudit.Header> list(StockSite site, TransferActor actor, AuditKind kind, int page) {
         return audits.list(kind, sites.read(site, actor), page);
@@ -46,10 +47,16 @@ public class StockAuditService {
             if (input.binId() != null && !sites.occupancy(site).containsKey(input.binId())) {
                 throw new TransferException(TransferError.STOCK_INVALID);
             }
-            db.sql("""
+            db.update("""
                     INSERT INTO inventory.stock_count(id,stock_location_id,status,idempotency_key,request_hash,requested_by,bin_id)
-                    VALUES (?,?,'DRAFT',?,?,?,?)
-                    """).params(created, location, input.idempotencyKey(), hash, actor.accountId(), input.binId()).update();
+                    VALUES (:id,:location,'DRAFT',:key,:hash,:actor,:bin)
+                    """,
+                    new MapSqlParameterSource("id", created)
+                            .addValue("location", location)
+                            .addValue("key", input.idempotencyKey())
+                            .addValue("hash", hash)
+                            .addValue("actor", actor.accountId())
+                            .addValue("bin", input.binId()));
             audits.log(AuditKind.COUNT, created, 0, null, "DRAFT", "create", actor.accountId(), null);
             return created;
         });
@@ -101,6 +108,7 @@ public class StockAuditService {
                 } else {
                     corrections.post(site, location, id, actor.accountId());
                 }
+                corrections.flushBalances();
             }
         }
         audits.advance(kind, header, next, action, actor.accountId(), decision == null ? null : decision.reason());

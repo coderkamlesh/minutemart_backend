@@ -36,7 +36,7 @@ public class PutawayStockService {
         }
         boolean expired = InventoryDates.expired(event.expiryDate(), InventoryDates.today());
         stock.receive(event.quantity(), expired);
-        movements.save(new StockMovement(stock.getId(), MovementType.PUTAWAY, event.putawayItemId(),
+        movements.saveAndFlush(new StockMovement(stock.getId(), MovementType.PUTAWAY, event.putawayItemId(),
                 event.quantity(), event.performedBy(), event.occurredAt()));
     }
 

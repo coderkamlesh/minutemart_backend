@@ -26,6 +26,7 @@ import com.minutemart.quickcommerce.catalog.internal.repository.MediaAttachmentR
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
+import com.minutemart.quickcommerce.catalog.internal.repository.SkuMediaQueries;
 import com.minutemart.quickcommerce.shared.media.MediaException;
 import com.minutemart.quickcommerce.shared.media.MediaTestSettings;
 import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
@@ -48,6 +49,7 @@ class CatalogMediaTransactionsTest {
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
 
     private final MediaAttachmentRepository attachments = mock(MediaAttachmentRepository.class);
+    private final SkuMediaQueries skuMediaQueries = mock(SkuMediaQueries.class);
     private final CategoryRepository categories = mock(CategoryRepository.class);
     private final BrandRepository brands = mock(BrandRepository.class);
     private final ProductSkuRepository skus = mock(ProductSkuRepository.class);
@@ -59,7 +61,7 @@ class CatalogMediaTransactionsTest {
     private final CatalogAdminService admin = new CatalogAdminService(categories, brands, products, skus,
             images, mock(ApplicationEventPublisher.class), lifecycle, urls);
     private final CatalogMediaTransactions transactions = new CatalogMediaTransactions(
-            attachments, categories, brands, skus, images, admin, lifecycle, entityManager, urls);
+            attachments, skuMediaQueries, categories, brands, skus, images, admin, lifecycle, entityManager, urls);
 
     private final UUID ownerId = UUID.randomUUID();
     private final UUID objectId = UUID.randomUUID();
@@ -67,13 +69,13 @@ class CatalogMediaTransactionsTest {
 
     @Test
     void skuVisibilityRequiresPublishedMediaWithAnActiveSkuAndProduct() {
-        when(attachments.findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
+        when(skuMediaQueries.findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
                 MediaAttachmentState.PUBLISHED, SkuStatus.ACTIVE, ProductStatus.ACTIVE))
                 .thenReturn(Optional.of(objectId));
 
         assertThat(transactions.visible(MediaOwnerType.SKU, ownerId, imageId))
                 .isEqualTo(new StoredObjectReference(objectId, "catalog", "SKU", ownerId));
-        verify(attachments).findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
+        verify(skuMediaQueries).findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
                 MediaAttachmentState.PUBLISHED, SkuStatus.ACTIVE, ProductStatus.ACTIVE);
         verifyNoInteractions(skus, images, products, entityManager);
     }
@@ -104,7 +106,7 @@ class CatalogMediaTransactionsTest {
 
     @Test
     void missingScalarResultsHaveTheSameNotFoundResponseWithNoEntityFallback() {
-        when(attachments.findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
+        when(skuMediaQueries.findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
                 MediaAttachmentState.PUBLISHED, SkuStatus.ACTIVE, ProductStatus.ACTIVE)).thenReturn(Optional.empty());
         when(attachments.findVisibleCategoryObject(ownerId, imageId, MediaOwnerType.CATEGORY,
                 MediaAttachmentState.PUBLISHED, CatalogStatus.ACTIVE)).thenReturn(Optional.empty());
@@ -115,7 +117,7 @@ class CatalogMediaTransactionsTest {
         assertMediaNotFound(() -> transactions.visible(MediaOwnerType.CATEGORY, ownerId, imageId));
         assertMediaNotFound(() -> transactions.visible(MediaOwnerType.BRAND, ownerId, imageId));
 
-        verify(attachments).findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
+        verify(skuMediaQueries).findVisibleSkuObject(ownerId, imageId, MediaOwnerType.SKU,
                 MediaAttachmentState.PUBLISHED, SkuStatus.ACTIVE, ProductStatus.ACTIVE);
         verify(attachments).findVisibleCategoryObject(ownerId, imageId, MediaOwnerType.CATEGORY,
                 MediaAttachmentState.PUBLISHED, CatalogStatus.ACTIVE);

@@ -11,7 +11,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.dao.support.DataAccessUtils;
+import org.springframework.jdbc.core.DataClassRowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +25,12 @@ public class SuggestionService {
     private final StoreDemandApi stores;
     private final StoreTransferApi access;
     private final SuggestionEvaluation evaluation;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     private static final String SELECT = """
             SELECT id,warehouse_id,sku_id,reorder_level,maximum_stock_level,available_quantity,incoming_quantity,
                    suggested_quantity,status,replenishment_request_id,version
-            FROM inventory.replenishment_suggestion WHERE store_id=?
+            FROM inventory.replenishment_suggestion WHERE store_id=:store
             """;
 
     private void authorize(UUID store, TransferActor actor) {
@@ -40,8 +43,10 @@ public class SuggestionService {
         if (page < 0) {
             throw new TransferException(TransferError.TRANSFER_PAGE_INVALID);
         }
-        return db.sql(SELECT + " AND status='OPEN' ORDER BY id LIMIT 100 OFFSET ?")
-                .params(store, page * 100L).query(Suggestion.class).list();
+        return db.query(SELECT + " AND status='OPEN' ORDER BY id LIMIT 100 OFFSET :offset",
+                new MapSqlParameterSource("store", store)
+                        .addValue("offset", page * 100L),
+                new DataClassRowMapper<>(Suggestion.class));
     }
 
     public Suggestion get(UUID store, TransferActor actor, UUID id) {
@@ -50,8 +55,10 @@ public class SuggestionService {
     }
 
     private Suggestion find(UUID store, UUID id) {
-        return db.sql(SELECT + " AND id=?").params(store, id).query(Suggestion.class)
-                .optional().orElseThrow(SuggestionService::changed);
+        return DataAccessUtils.optionalResult(db.query(SELECT + " AND id=:id",
+                new MapSqlParameterSource("store", store)
+                        .addValue("id", id),
+                new DataClassRowMapper<>(Suggestion.class))).orElseThrow(SuggestionService::changed);
     }
 
     public int refresh(UUID store, TransferActor actor) {
@@ -61,37 +68,51 @@ public class SuggestionService {
 
     public int refresh(UUID store) {
         var current = evaluation.evaluate(store);
-        var saved = db.sql(SELECT + " AND status IN ('OPEN','DISMISSED')").param(store).query(Suggestion.class).list();
+        var saved = db.query(SELECT + " AND status IN ('OPEN','DISMISSED')",
+                new MapSqlParameterSource("store", store),
+                new DataClassRowMapper<>(Suggestion.class));
         int count = current.size();
         for (var old : saved) {
             if (SuggestionEvaluation.same(old, current.get(old.skuId()))) {
                 current.remove(old.skuId());
-                db.sql("UPDATE inventory.replenishment_suggestion SET evaluated_at=CURRENT_TIMESTAMP WHERE id=?")
-                        .param(old.id()).update();
+                db.update("UPDATE inventory.replenishment_suggestion SET evaluated_at=CURRENT_TIMESTAMP WHERE id=:id",
+                        new MapSqlParameterSource("id", old.id()));
             } else {
-                db.sql("""
+                db.update("""
                         UPDATE inventory.replenishment_suggestion SET status='OBSOLETE',version=version+1,
-                            updated_at=CURRENT_TIMESTAMP WHERE id=?
-                        """).param(old.id()).update();
+                            updated_at=CURRENT_TIMESTAMP WHERE id=:id
+                        """,
+                        new MapSqlParameterSource("id", old.id()));
             }
         }
         for (var row : current.values()) {
-            db.sql("""
+            db.update("""
                     INSERT INTO inventory.replenishment_suggestion
                         (id,store_id,warehouse_id,sku_id,reorder_level,maximum_stock_level,available_quantity,
-                         incoming_quantity,suggested_quantity,status) VALUES (?,?,?,?,?,?,?,?,?,'OPEN')
-                    """).params(UUID.randomUUID(), store, row.warehouseId(), row.skuId(), row.reorderLevel(),
-                    row.maximumStockLevel(), row.availableQuantity(), row.incomingQuantity(), row.suggestedQuantity()).update();
+                         incoming_quantity,suggested_quantity,status) VALUES (:id,:store,:warehouse,:sku,:reorder,:maximum,:available,:incoming,:suggested,'OPEN')
+                    """,
+                    new MapSqlParameterSource("id", UUID.randomUUID())
+                            .addValue("store", store)
+                            .addValue("warehouse", row.warehouseId())
+                            .addValue("sku", row.skuId())
+                            .addValue("reorder", row.reorderLevel())
+                            .addValue("maximum", row.maximumStockLevel())
+                            .addValue("available", row.availableQuantity())
+                            .addValue("incoming", row.incomingQuantity())
+                            .addValue("suggested", row.suggestedQuantity()));
         }
         return count;
     }
 
     public Suggestion dismiss(UUID store, TransferActor actor, UUID id, long version) {
         authorize(store, actor);
-        if (db.sql("""
+        if (db.update("""
                 UPDATE inventory.replenishment_suggestion SET status='DISMISSED',version=version+1,updated_at=CURRENT_TIMESTAMP
-                WHERE store_id=? AND id=? AND version=? AND status='OPEN'
-                """).params(store, id, version).update() != 1) {
+                WHERE store_id=:store AND id=:id AND version=:version AND status='OPEN'
+                """,
+                new MapSqlParameterSource("store", store)
+                        .addValue("id", id)
+                        .addValue("version", version)) != 1) {
             throw changed();
         }
         return find(store, id);
@@ -125,11 +146,14 @@ public class SuggestionService {
     public UUID converted(UUID store, Suggestion.Conversion input, UUID request) {
         stores.lockSource(store);
         for (var line : input.selections()) {
-            db.sql("""
+            db.update("""
                     UPDATE inventory.replenishment_suggestion SET status='CONVERTED',version=version+1,
-                        replenishment_request_id=?,updated_at=CURRENT_TIMESTAMP
-                    WHERE store_id=? AND id=? AND status<>'CONVERTED'
-                    """).params(request, store, line.id()).update();
+                        replenishment_request_id=:request,updated_at=CURRENT_TIMESTAMP
+                    WHERE store_id=:store AND id=:id AND status<>'CONVERTED'
+                    """,
+                    new MapSqlParameterSource("request", request)
+                            .addValue("store", store)
+                            .addValue("id", line.id()));
         }
         return request;
     }

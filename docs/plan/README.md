@@ -1,8 +1,8 @@
 # MinuteMart development roadmap
 
-**Resume here: Phase 3 verification — migrations, module checks and inventory workflows.**
+**Resume here: verify V51 and the Phase 4.4 search slice, then start Phase 5.1 cart decisions.**
 
-Foundation, catalog, storage, seller onboarding, procurement, warehouse, dark store and Inventory through reconciliation are implemented. Last migration: V47. Verification remains pending.
+The recorded test pass on 2026-12-15 predates the audit and search changes. Last migration: V51. Verify both fresh and V50 upgrade paths, module boundaries and the new regressions.
 
 ## How to use this plan
 
@@ -19,8 +19,8 @@ Foundation, catalog, storage, seller onboarding, procurement, warehouse, dark st
 |---|---|---|---|
 | 1. Foundation | `shared` → `identity` → `customer`; `storage` supports media | Implemented | A customer signs in, registers, manages their own address and profile, and cannot access another customer's private image. |
 | 2. Product onboarding | `seller` → existing `catalog` → seller listings | Implemented · verification pending | An approved seller lists an existing SKU. An unauthorized seller cannot change that listing. |
-| 3. Supply chain | `warehouse` → `store` → `inventory` | Implemented through 3.27 · verification pending | Receive a purchase order, move stock to a dark store and reconcile both locations without double counting. |
-| 4. Product discovery | `pricing` → `promotion` → `serviceability` → `search` | Planned | An address resolves to an eligible store. Search shows available products with correct prices and offers. |
+| 3. Supply chain | `warehouse` → `store` → `inventory` | Implemented through 3.27 · tests passing | Receive a purchase order, move stock to a dark store and reconcile both locations without double counting. |
+| 4. Product discovery | `pricing` → `promotion` → `serviceability` → `search` | 4.1–4.4 implemented · verification pending | An address resolves to an eligible store. Search shows available products with correct prices and offers. |
 | 5. Commerce | `cart` → `order` → `payment` | Planned | Checkout reserves stock once. Payment success confirms the order; failure or expiry releases the reservation. |
 | 6. Order execution | `fulfillment` → `delivery` → `notification` | Planned | A confirmed order is picked, packed, assigned, delivered and communicated without duplicate actions on retry. |
 
@@ -147,7 +147,7 @@ Verification pending: V19, module boundaries, listing lifecycle, ownership, supp
 
 ## Phase 3 — Supply chain
 
-### 3.1 — Warehouse management (implemented, verification pending)
+### 3.1 — Warehouse management (implemented, tests passing)
 
 V20 creates `warehouse.warehouse`. All endpoints under `/api/v1/admin/warehouses` require ADMIN.
 
@@ -156,7 +156,7 @@ V20 creates `warehouse.warehouse`. All endpoints under `/api/v1/admin/warehouses
 - PUT `/{id}?version=...` with the details object alone. PATCH `/{id}/activate` or `/{id}/deactivate` with the same version query parameter. DRAFT → ACTIVE ↔ INACTIVE. Stale versions, duplicate codes and invalid transitions return 409.
 - Verify admin access, V20 validation, concurrent edits and status changes before marking verified.
 
-### 3.2 — Warehouse zones and bins (implemented, verification pending)
+### 3.2 — Warehouse zones and bins (implemented, tests passing)
 
 - ADMIN zone collection: `/api/v1/admin/warehouses/{warehouseId}/zones`. POST `{"code":"COLD","details":{"name":"Cold room","storageType":"CHILLED"}}`. Use catalog storage types AMBIENT, CHILLED, FROZEN or DRY.
 - ADMIN bin collection: append `/{zoneId}/bins`. POST `{"binCode":"C-01","details":{"capacityM3":12.5}}`.
@@ -164,7 +164,7 @@ V20 creates `warehouse.warehouse`. All endpoints under `/api/v1/admin/warehouses
 - Codes are immutable and unique within the parent. DRAFT → ACTIVE ↔ INACTIVE. Activation requires active ancestors. Deactivating a parent preserves child statuses; future stock operations must check the full hierarchy.
 - All bins count toward warehouse capacity regardless of status. V21 adds both tables. Verify parent scope, stale versions, duplicate codes, concurrent bin allocation and warehouse downsizing.
 
-### 3.3 — Warehouse staff (implemented, verification pending)
+### 3.3 — Warehouse staff (implemented, tests passing)
 
 V22 adds staff assignments and append-only version history. ADMIN routes under `/api/v1/admin/warehouses/{warehouseId}/staff`:
 
@@ -174,7 +174,7 @@ V22 adds staff assignments and append-only version history. ADMIN routes under `
 - MANAGER maps to WAREHOUSE_MANAGER. RECEIVER, QUALITY_INSPECTOR, STORE_KEEPER and DISPATCHER map to WAREHOUSE_STAFF. Refresh the token after asynchronous role synchronization. See [ADR 0005](../adr/0005-warehouse-staff-roles.md).
 - Verify admin isolation, parent scope, stale versions, multi-warehouse role retention, last-assignment revocation, concurrent updates and replay before marking verified.
 
-### 3.4 — Purchase orders (implemented, verification pending)
+### 3.4 — Purchase orders (implemented, tests passing)
 
 V23 adds purchase orders, line items and status history. ADMIN base: `/api/v1/admin/warehouses/{warehouseId}/purchase-orders`.
 
@@ -197,7 +197,7 @@ V23 adds purchase orders, line items and status history. ADMIN base: `/api/v1/ad
 - PATCH `/{id}/hold`, `/{id}/resume` or `/{id}/cancel` with current `version` query parameter. Hold and cancel require `{"reason":"..."}`. ISSUED ⇄ ON_HOLD; either can be cancelled. Resume checks the warehouse, seller and SKU eligibility without changing saved prices. Receiving transitions belong to the receipt workflow.
 - Verify access, V23, concurrent retries, stale listings and versions, rollback on a failed line, and preserved snapshots after supplier changes.
 
-### 3.5 — Goods receiving (implemented, verification pending)
+### 3.5 — Goods receiving (implemented, tests passing)
 
 V24 adds goods receipts and batch lines. Base: `/api/v1/warehouses/{warehouseId}`. ADMIN can read. Staff need a current role claim and an active account and assignment at the active warehouse. MANAGER, RECEIVER and QUALITY_INSPECTOR can read; only RECEIVER can post.
 
@@ -220,7 +220,7 @@ V24 adds goods receipts and batch lines. Base: `/api/v1/warehouses/{warehouseId}
 - The warehouse lock serializes PO and receipt writes. The first GRN moves ISSUED to PARTIALLY_RECEIVED. Even a complete physical delivery stays there pending QC. Outstanding packs = ordered − (received − rejected) − credited; pending inspection cannot be received twice. Receipts start PENDING_INSPECTION with zero accepted and rejected quantities. No saleable stock is created.
 - Verify V24, warehouse isolation, role changes, batch splits, concurrent retries, over-receipt rollback and full delivery pending QC.
 
-### 3.6 — Quality inspection (implemented, verification pending)
+### 3.6 — Quality inspection (implemented, tests passing)
 
 V25 records a single final decision per receipt item. Base: `/api/v1/warehouses/{warehouseId}`. Receiving read permissions apply. Only an active QUALITY_INSPECTOR assigned to the active warehouse with WAREHOUSE_STAFF can submit decisions.
 
@@ -237,7 +237,7 @@ V25 records a single final decision per receipt item. Base: `/api/v1/warehouses/
 - A receipt remains PARTIALLY_INSPECTED while batches are outstanding. Final status is ACCEPTED, PARTIALLY_ACCEPTED or REJECTED across all packs. Rejections reopen the corresponding PO quantities. Only full acceptance of every order line moves the PO to RECEIVED. QC does not post inventory.
 - Verify warehouse isolation, duplicate and concurrent submissions, expiry boundaries, rollback, multiple batches per SKU, replacement deliveries and PO completion before marking verified.
 
-### 3.7 — Putaway and bin allocation (implemented, verification pending)
+### 3.7 — Putaway and bin allocation (implemented, tests passing)
 
 V26 adds optional outer packaging dimensions to catalog SKUs. Supply `packLengthCm`, `packWidthCm` and `packHeightCm` together as positive centimetres (up to three decimals). Omission preserves existing dimensions. Seller procurement copies these fields into the PO line. If missing, the first successful allocation captures the catalog dimensions for that order line. Once captured, changes to the SKU do not alter that line's volume.
 
@@ -255,7 +255,7 @@ V27 adds warehouse snapshot fields, receipt allocation counts, occupied bin volu
 - GET `/putaways` with optional `goodsReceiptId`, GET `/putaways/{id}` for allocation lines. Collections accept zero-based page and size 1–100.
 - Verify V26/V27, access, concurrent allocation, exact capacity, split batches, expiry, missing dimensions, replay and rollback before marking verified. Phase 3.9 deduplicates movements by completed putaway item. Future outbound moves must release occupied space using the saved volume, not current SKU dimensions.
 
-### 3.8 — Supplier returns (implemented, verification pending)
+### 3.8 — Supplier returns (implemented, tests passing)
 
 V28 adds supplier returns, return items, replacement links and versioned history including credit entries. Base: `/api/v1/warehouses/{warehouseId}/supplier-returns`. ADMIN, assigned MANAGER, DISPATCHER and QUALITY_INSPECTOR can read. Staff operations require an active warehouse, account, assignment and matching role claim.
 
@@ -267,45 +267,45 @@ V28 adds supplier returns, return items, replacement links and versioned history
 - Returns become RESOLVED when every line is covered by replacements, credits or both. A PO fully accepted by QC becomes RECEIVED. If any packs were credited, full coverage by accepted plus credited packs moves the PO to CLOSED. Original order quantities and amounts are preserved.
 - Verify V28, authorization, concurrent reservations, cancellation, duplicate and cross-order links, mixed settlement, credit limits, rollback and both PO completion paths.
 
-### 3.9 — Inventory handover (implemented, verification pending)
+### 3.9 — Inventory handover (implemented, tests passing)
 
 V29 adds inventory locations, lots, bin-level stock and stock movements. V30 marks published warehouse putaways. Every completed line publishes one GoodsPutAwayEvent. Inventory records on-hand packs asynchronously and blocks packs already expired at posting. Each putaway item can increment stock only once. See [ADR 0006](../adr/0006-warehouse-inventory-handover.md) for lot identity, concurrency, backfill and retry behavior.
 
 Verify V29/V30 and module boundaries. Exercise old putaways, split bins, concurrent first deliveries, repeated and out-of-order events, expired batches and recovery after a failed posting. Check one movement per putaway item, stock totals per bin and no publication on rollback.
 
-### 3.10 — Dark store management (implemented, verification pending)
+### 3.10 — Dark store management (implemented, tests passing)
 
 V31 adds dark stores and operational history. ADMIN manages stores under `/api/v1/admin/stores`. See [Store phases 3.10–3.17](phase-3-store.md) for usage, decisions and pending checks.
 
-### 3.11 — Store zones and bins (implemented, verification pending)
+### 3.11 — Store zones and bins (implemented, tests passing)
 
-V32 adds store zones and bins, capacity checks and occupancy safeguards. See [Store layout](phase-3-store.md#311--zones-and-bins-v32-implemented-verification-pending).
+V32 adds store zones and bins, capacity checks and occupancy safeguards. See [Store layout](phase-3-store.md#311--zones-and-bins-v32-implemented-tests-passing).
 
-### 3.12 — Store staff (implemented, verification pending)
+### 3.12 — Store staff (implemented, tests passing)
 
-V33 adds store staff assignments and versioned history. ADMIN manages the roster under `/api/v1/admin/stores/{storeId}/staff`. See [Store staff](phase-3-store.md#312--staff-v33-implemented-verification-pending) for role synchronization and pending checks.
+V33 adds store staff assignments and versioned history. ADMIN manages the roster under `/api/v1/admin/stores/{storeId}/staff`. See [Store staff](phase-3-store.md#312--staff-v33-implemented-tests-passing) for role synchronization and checks.
 
-### 3.13 — Store hours and order intake (implemented, verification pending)
+### 3.13 — Store hours and order intake (implemented, tests passing)
 
-V34 adds weekly schedules, date exceptions and audited order intake controls. See [Hours and controls](phase-3-store.md#313--hours-and-controls-v34-implemented-verification-pending) for examples, overnight rules and pending checks.
+V34 adds weekly schedules, date exceptions and audited order intake controls. See [Hours and controls](phase-3-store.md#313--hours-and-controls-v34-implemented-tests-passing) for examples and overnight rules.
 
-### 3.14 — Store assortment (implemented, verification pending)
+### 3.14 — Store assortment (implemented, tests passing)
 
-V35 adds store-specific SKU listings and replenishment thresholds. See [Store assortment](phase-3-store.md#314--assortment-v35-implemented-verification-pending) for eligibility rules, examples and pending checks.
+V35 adds store-specific SKU listings and replenishment thresholds. See [Store assortment](phase-3-store.md#314--assortment-v35-implemented-tests-passing) for eligibility rules and examples.
 
-### 3.15 — Manual replenishment requests (implemented, verification pending)
+### 3.15 — Manual replenishment requests (implemented, tests passing)
 
-V36 adds store manager drafts, SKU snapshots, submission, cancellation and status history. See [Manual requests](phase-3-store.md#315--manual-requests-v36-implemented-verification-pending) for the workflow, retry rules and pending checks.
+V36 adds store manager drafts, SKU snapshots, submission, cancellation and status history. See [Manual requests](phase-3-store.md#315--manual-requests-v36-implemented-tests-passing) for the workflow and retry rules.
 
-### 3.16 — Replenishment review (implemented, verification pending)
+### 3.16 — Replenishment review (implemented, tests passing)
 
-Assigned source warehouse managers review all lines in one decision. V36 already contains the decision fields and constraints. See [Review](phase-3-store.md#316--review-implemented-using-v36-verification-pending).
+Assigned source warehouse managers review all lines in one decision. V36 already contains the decision fields and constraints. See [Review](phase-3-store.md#316--review-implemented-using-v36-tests-passing).
 
-### 3.17 — Approved replenishment handover (Store producer implemented, verification pending)
+### 3.17 — Approved replenishment handover (Store producer implemented, tests passing)
 
 The Store review transaction publishes positive approved lines using V36 snapshots. [ADR 0007](../adr/0007-store-inventory-replenishment.md) defines replay, recovery and transfer deduplication. The consumer and startup scan are implemented in Phase 3.20.
 
-### 3.18 — Inventory locations and movement types (V37, implemented, verification pending)
+### 3.18 — Inventory locations and movement types (V37, implemented, tests passing)
 
 Warehouse putaway and future store transfers use the same location resolver. The pair of location type and module-owned reference ID identifies one inventory location. Resolve the STORE destination lazily when creating its first transfer. Location creation does not create any stock.
 
@@ -319,7 +319,7 @@ Quantities are positive. Each reference identifies one physical posting to one s
 
 Verify V37 against V29 data, repeat and concurrent location resolution, equal reference UUIDs in different location types, invalid movement/reference combinations, duplicate references, signed movement tests and existing putaway replay.
 
-### 3.19 — Inventory availability and expiry (V38, implemented, verification pending)
+### 3.19 — Inventory availability and expiry (V38, implemented, tests passing)
 
 - `inventory::api` → `InventoryAvailabilityApi.warehouse(warehouseId, skuId)` or `store(storeId, skuId)` returns a StockAvailability in catalog packs. Pass a set of SKU IDs instead for an immutable map containing every requested ID. Use the owning module's UUID, not the inventory location ID. Missing locations and SKUs return zero. Reads never create locations.
 - Availability sums on-hand minus reserved minus blocked for unexpired lots in that location. An expiry date is valid through the end of that day in Asia/Kolkata. Null expiry sorts last. This physical balance does not promise catalog eligibility, store opening, price or a reservation.
@@ -327,27 +327,56 @@ Verify V37 against V29 data, repeat and concurrent location resolution, equal re
 - Every minute the reconciler attempts up to ten transactions of 250 balances, skipping locked rows. It sets blocked packs to on-hand minus reserved on expired lots. Reservations remain owned by their workflow; released expired packs are excluded immediately and picked up by a later scan. Expiry does not remove physical stock, free bin space or create a movement. V38 adds partial indexes for expiry and unblocked stock.
 - Pending: V38, module boundaries, date and database tests, expiry at local midnight, concurrent posting and skip-locked recovery, repeated scans and reservation release.
 
-### 3.20–3.23 — Stock transfers (implemented, verification pending)
+### 3.20–3.23 — Stock transfers (implemented, tests passing)
 
 V39 creates transfer demand, allocation and history. V40 adds dispatch and warehouse bin release. V41 tracks outstanding transit. V42 adds store receipts and discrepancy decisions. See [Transfer workflow](phase-3-transfers.md) and [ADR 0008](../adr/0008-stock-transfer-posting.md). Accepted quantities await store putaway.
 
-### 3.24 — Store putaway (V43, implemented, verification pending)
+### 3.24 — Store putaway (V43, implemented, tests passing)
 
-[Split placement](phase-3-transfers.md#324--store-putaway-v43-verification-pending) and [atomic occupancy](../adr/0009-store-placement.md). Accepted packs are staged until physically placed.
+[Split placement](phase-3-transfers.md#324--store-putaway-v43-tests-passing) and [atomic occupancy](../adr/0009-store-placement.md). Accepted packs are staged until physically placed.
 
-### 3.25 — Physical counts and adjustments (V44, implemented, verification pending)
+### 3.25 — Physical counts and adjustments (V44, implemented, tests passing)
 
 [Operations](phase-3-inventory-operations.md) · [ADR 0010](../adr/0010-stock-counts.md). Site-scoped counts, variance review, disposal and corrections.
 
-### 3.26 — Automatic replenishment (V45, implemented, verification pending)
+### 3.26 — Automatic replenishment (V45, implemented, tests passing)
 
 [ADR 0011](../adr/0011-replenishment-suggestions.md). Detect low stock and convert reviewed suggestions to existing drafts.
 
-### 3.27 — Order holds and reconciliation (V46–V47, implemented, verification pending)
+### 3.27 — Order holds and reconciliation (V46–V47, implemented, tests passing)
 
-[ADR 0012](../adr/0012-order-reservations.md) · [ADR 0013](../adr/0013-inventory-reconciliation.md). Reserve, confirm, release, expire and compare physical balances to their source facts. Complete the [verification checklist](phase-3-inventory-operations.md#verification-pending) before moving on.
+[ADR 0012](../adr/0012-order-reservations.md) · [ADR 0013](../adr/0013-inventory-reconciliation.md). Reserve, confirm, release, expire and compare physical balances to their source facts. Complete the [verification checklist](phase-3-inventory-operations.md#verification) before moving on.
 
 ## Phase 4 — Product discovery
+
+### 4.1 — Store/SKU pricing (V51 verification pending)
+
+V48 adds pricing-owned store/SKU price intervals `[effective_from, effective_until)` with INR, two-decimal, tax-inclusive amounts, per-scope revisions, append-only history and concurrency serialization through `price_scope` row locks. Admin routes live under `/api/v1/admin/pricing/prices`; `PricingApi.findEffectivePrices(storeId, skuIds, asOf)` returns effective quotes or no entry for missing prices. See [ADR 0014](../adr/0014-store-sku-pricing.md). Pre-audit tests passed (`mvn test`, 2026-12-15) for boundary switching, overlap concurrency, stale/end conflicts, authorization and lookup isolation; module boundaries pass `ArchitectureTests`. Fresh-database migration remains unverified.
+
+### 4.2 — Promotion (implemented, tests passing)
+
+V49 adds promotion-owned automatic per-line offers scoped to one `(storeId, skuId)` with `FLAT` (INR per pack) or `PERCENTAGE` (up to 100, optional `maxDiscount` cap per line) rules over `[effective_from, effective_until)`. Admin routes live under `/api/v1/admin/promotions` with schedule, list, get, history, end and disable operations. `PromotionApi.evaluate(storeId, lines, asOf)` returns the best single offer per line with rule, version, reason, base, discount and net. Highest discount wins and the lowest promotion UUID breaks ties; discount rounds once per line using HALF_UP and is clamped to the line base, allowing zero payable. See [ADR 0015](../adr/0015-promotion-rules.md). Pre-audit tests passed (`mvn test`, 2026-12-15) for rounding/cap/tie cases, lifecycle concurrency, authorization and evaluation validation; module boundaries pass `ArchitectureTests`. Fresh-database migration remains unverified.
+
+### 4.3 — Serviceability (batch resolution verification pending)
+
+V50 adds serviceability-owned India-only postal coverage: `coverage_scope` holds one revision anchor per `(countryCode, postalCode)` and `store_coverage` maps PINs to stores with priority 1–1000 and `ACTIVE`/`INACTIVE` status. `ServiceabilityApi.resolve(customerId, addressId)` validates address ownership and format, resolves the highest-ranked mapping whose store currently accepts orders, falls back to lower-ranked stores, and returns `SERVICEABLE`, `UNCOVERED`, `TEMPORARILY_CLOSED` or `INVALID_ADDRESS` with the coverage revision. Admin routes live under `/api/v1/admin/serviceability/coverage`. See [ADR 0016](../adr/0016-serviceability-coverage.md). Pre-audit tests passed (`mvn test`, 2026-12-15) for priority and closed-store fallback, revision increments, duplicate/stale writes, authorization and paging; module boundaries pass `ArchitectureTests`. Fresh-database migration remains unverified.
+
+**Audit follow-up:** V51 preserves repeated price shortenings. Coverage resolution reads rankings and revision together, batches intake checks and ignores unchanged priorities. Verify repeated shortening, stale writes, concurrent re-ranking, inactive scopes, real address ownership, UUID ties and closed-store fallback. Confirm store query count stays bounded as candidates increase.
+
+### 4.4 — Search (implemented, verification pending)
+
+Search is a read-only composition facade; it adds no tables, migration or index. [ADR 0017](../adr/0017-search-live-composition.md) defines the rules.
+
+- `GET /api/v1/customer/search?addressId=&q=&cursor=&limit=` requires the CUSTOMER role. `addressId` is required; `limit` is 1–50 (default 20) and `q` is at most 100 characters.
+- `CustomerIdentityApi.findActiveCustomerIdByAccountId` maps the JWT account to the active customer. `ServiceabilityApi.resolve` validates address ownership and returns the ranked accepting store.
+- `INVALID_ADDRESS` returns 404; `UNCOVERED` and `TEMPORARILY_CLOSED` return 200 with the outcome, no items and no cursor.
+- `CatalogSkuApi.findPublishedCandidates` returns published candidates ordered by product name and SKU ID with a per-item opaque cursor. Keyword matching covers product name, SKU name and SKU code.
+- Each batch is filtered by store assortment, unexpired free packs, effective INR price and one-pack automatic offers at one quote time. Results include display, pack, store, available packs, base/discount/net amounts, price revision and promotion identity.
+- The response cursor advances past the last examined candidate, so sparse pages neither loop nor skip. At most 250 candidates are examined per request. Cart and checkout must revalidate.
+
+Verification pending: catalog candidate pagination on a real database, sparse-page continuation, keyword escaping, store fallback, hiding of unpriced or out-of-stock items, offer join and module boundaries.
+
+Phase 4 discovery items:
 
 1. **Pricing:** define selling price, currency, effective dates and location scope. Keep procurement cost distinct from customer price.
 2. **Promotion:** define eligibility, discount precedence, validity and stacking rules.

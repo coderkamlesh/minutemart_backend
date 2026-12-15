@@ -2,7 +2,7 @@ package com.minutemart.quickcommerce.warehouse.internal.service;
 
 import com.minutemart.quickcommerce.warehouse.internal.entity.Putaway;
 import com.minutemart.quickcommerce.warehouse.internal.enums.PutawayStatus;
-import com.minutemart.quickcommerce.warehouse.internal.repository.PutawayItemRepository;
+import com.minutemart.quickcommerce.warehouse.internal.repository.PutawayQueries;
 import com.minutemart.quickcommerce.warehouse.internal.repository.PutawayRepository;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -15,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class PutawayHandover {
     private final PutawayRepository putaways;
-    private final PutawayItemRepository items;
+    private final PutawayQueries putawayQueries;
     private final ApplicationEventPublisher events;
 
     @Transactional
     public void reconcile(UUID id) {
-        putaways.lockUnpublished(id).ifPresent(putaway -> publish(putaway, items.itemCount(id)));
+        putaways.lockUnpublished(id).ifPresent(putaway -> publish(putaway, putawayQueries.itemCount(id)));
     }
 
     @Transactional
@@ -29,7 +29,7 @@ class PutawayHandover {
             return;
         }
         // Live and historical deliveries use the same persisted snapshots.
-        var facts = items.handoverEvents(putaway.getId());
+        var facts = putawayQueries.handoverEvents(putaway.getId());
         if (facts.isEmpty() || facts.size() != expectedItems) {
             throw new IllegalStateException("Incomplete putaway handover: " + putaway.getId());
         }

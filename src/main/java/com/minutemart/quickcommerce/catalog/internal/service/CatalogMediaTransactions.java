@@ -15,6 +15,7 @@ import com.minutemart.quickcommerce.catalog.internal.repository.CategoryReposito
 import com.minutemart.quickcommerce.catalog.internal.repository.MediaAttachmentRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.ProductSkuRepository;
 import com.minutemart.quickcommerce.catalog.internal.repository.SkuImageRepository;
+import com.minutemart.quickcommerce.catalog.internal.repository.SkuMediaQueries;
 import com.minutemart.quickcommerce.shared.media.MediaException;
 import com.minutemart.quickcommerce.shared.media.MediaUrlResolver;
 import com.minutemart.quickcommerce.storage.api.StoredObjectReference;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class CatalogMediaTransactions {
     private final MediaAttachmentRepository attachments;
+    private final SkuMediaQueries skuMediaQueries;
     private final CategoryRepository categories;
     private final BrandRepository brands;
     private final ProductSkuRepository skus;
@@ -145,7 +147,7 @@ public class CatalogMediaTransactions {
         // A scalar query bypasses managed-entity cache state, including OSIV,
         // and evaluates owner visibility plus the current attachment together.
         var objectId = switch (type) {
-            case SKU -> attachments.findVisibleSkuObject(ownerId, mediaId, type,
+            case SKU -> skuMediaQueries.findVisibleSkuObject(ownerId, mediaId, type,
                     MediaAttachmentState.PUBLISHED, SkuStatus.ACTIVE, ProductStatus.ACTIVE);
             case CATEGORY -> attachments.findVisibleCategoryObject(ownerId, mediaId, type,
                     MediaAttachmentState.PUBLISHED, CatalogStatus.ACTIVE);

@@ -8,7 +8,7 @@ import com.minutemart.quickcommerce.store.internal.enums.DarkStoreErrorCode;
 import com.minutemart.quickcommerce.store.internal.enums.DarkStoreStatus;
 import com.minutemart.quickcommerce.store.internal.exception.DarkStoreException;
 import com.minutemart.quickcommerce.store.internal.repository.StoreAssortmentRepository;
-import com.minutemart.quickcommerce.store.internal.repository.StoreZoneRepository;
+import com.minutemart.quickcommerce.store.internal.repository.StoreStorageQueries;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -23,13 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class AssortmentEligibility implements StoreAssortmentApi {
     private final CatalogSkuApi catalog;
-    private final StoreZoneRepository zones;
+    private final StoreStorageQueries storeStorageQueries;
     private final StoreAssortmentRepository assortment;
 
     void requireListable(UUID storeId, UUID skuId) {
         var sku = catalog.findSku(skuId).filter(item -> item.status() == SkuStatus.ACTIVE)
                 .orElseThrow(() -> new DarkStoreException(HttpStatus.CONFLICT, DarkStoreErrorCode.ASSORTMENT_SKU_INACTIVE));
-        if (!zones.usableTypes(storeId, DarkStoreStatus.ACTIVE).contains(sku.storageType())) {
+        if (!storeStorageQueries.usableTypes(storeId, DarkStoreStatus.ACTIVE).contains(sku.storageType())) {
             throw new DarkStoreException(HttpStatus.CONFLICT, DarkStoreErrorCode.ASSORTMENT_STORAGE_UNAVAILABLE);
         }
     }
@@ -48,7 +48,7 @@ class AssortmentEligibility implements StoreAssortmentApi {
         if (listed.isEmpty()) {
             return Map.of();
         }
-        var types = zones.usableTypes(storeId, DarkStoreStatus.ACTIVE);
+        var types = storeStorageQueries.usableTypes(storeId, DarkStoreStatus.ACTIVE);
         return catalog.findSkusByIds(listed).values().stream()
                 .filter(sku -> sku.status() == SkuStatus.ACTIVE && types.contains(sku.storageType()))
                 .collect(Collectors.toUnmodifiableMap(SkuSnapshot::id, sku -> sku));

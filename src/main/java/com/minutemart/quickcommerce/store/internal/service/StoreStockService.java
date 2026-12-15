@@ -14,7 +14,9 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.DataClassRowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +27,7 @@ class StoreStockService implements StoreStockApi {
     private final StoreStaffAccess access;
     private final StoreLocations locations;
     private final StoreBinRepository bins;
-    private final JdbcClient db;
+    private final NamedParameterJdbcTemplate db;
 
     public void lockSite(UUID store) {
         locations.lock(store);
@@ -40,12 +42,15 @@ class StoreStockService implements StoreStockApi {
     }
 
     public List<Bin> bins(UUID store, String storageType) {
-        return db.sql("""
+        return db.query("""
                 SELECT b.id, z.storage_type, b.capacity_m3 - b.occupied_volume_m3 AS remaining_m3
                 FROM store.store_bin b JOIN store.store_zone z ON b.zone_id=z.id
-                WHERE z.store_id=? AND z.storage_type=? AND z.status='ACTIVE' AND b.status='ACTIVE'
+                WHERE z.store_id=:store AND z.storage_type=:storageType AND z.status='ACTIVE' AND b.status='ACTIVE'
                 ORDER BY b.id
-                """).params(store, storageType).query(Bin.class).list();
+                """,
+                new MapSqlParameterSource("store", store)
+                        .addValue("storageType", storageType),
+                new DataClassRowMapper<>(Bin.class));
     }
 
     public void adjust(UUID store, UUID id, String storageType, BigDecimal delta, UUID actor) {
@@ -66,11 +71,12 @@ class StoreStockService implements StoreStockApi {
 
     public Map<UUID, BigDecimal> occupancy(UUID store) {
         var totals = new HashMap<UUID, BigDecimal>();
-        db.sql("""
+        db.query("""
                 SELECT b.id, b.occupied_volume_m3 FROM store.store_bin b
-                JOIN store.store_zone z ON z.id=b.zone_id WHERE z.store_id=?
-                """).param(store).query((rs, row) -> Map.entry(rs.getObject(1, UUID.class), rs.getBigDecimal(2)))
-                .list().forEach(row -> totals.put(row.getKey(), row.getValue()));
+                JOIN store.store_zone z ON z.id=b.zone_id WHERE z.store_id=:store
+                """,
+                new MapSqlParameterSource("store", store),
+                (rs, row) -> Map.entry(rs.getObject(1, UUID.class), rs.getBigDecimal(2))).forEach(row -> totals.put(row.getKey(), row.getValue()));
         return Map.copyOf(totals);
     }
 }

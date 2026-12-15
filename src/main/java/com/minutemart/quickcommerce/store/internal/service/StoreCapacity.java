@@ -2,7 +2,7 @@ package com.minutemart.quickcommerce.store.internal.service;
 
 import com.minutemart.quickcommerce.store.internal.enums.DarkStoreErrorCode;
 import com.minutemart.quickcommerce.store.internal.exception.DarkStoreException;
-import com.minutemart.quickcommerce.store.internal.repository.StoreBinRepository;
+import com.minutemart.quickcommerce.store.internal.repository.StoreCapacityQueries;
 import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -13,11 +13,11 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
 class StoreCapacity {
-    private final StoreBinRepository bins;
+    private final StoreCapacityQueries storeCapacityQueries;
 
     // Called under the store lock, before mutating the managed bin.
     void requireSpace(UUID storeId, BigDecimal limit, BigDecimal delta) {
-        var allocated = bins.allocatedCapacity(storeId).orElse(BigDecimal.ZERO);
+        var allocated = storeCapacityQueries.allocatedCapacity(storeId).orElse(BigDecimal.ZERO);
         if (allocated.add(delta).compareTo(limit) > 0) {
             throw new DarkStoreException(HttpStatus.CONFLICT, DarkStoreErrorCode.STORE_CAPACITY_EXCEEDED);
         }

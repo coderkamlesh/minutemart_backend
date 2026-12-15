@@ -83,8 +83,11 @@ public class SkuImage {
     }
 
     public String getImageUrl() {
-        return mediaAttachmentId == null ? imageUrl
-                : "/api/v1/catalog/_managed-media/skus/" + skuId + "/images/" + id;
+        return mediaAttachmentId == null ? imageUrl : managedPath(skuId, id);
+    }
+
+    public static String managedPath(UUID skuId, UUID imageId) {
+        return "/api/v1/catalog/_managed-media/skus/" + skuId + "/images/" + imageId;
     }
 
     public void markPrimary(Instant now) {

@@ -57,6 +57,10 @@ abstract class ScheduleWindow {
         this.storeId = storeId;
     }
 
+    public UUID getStoreId() {
+        return storeId;
+    }
+
     public OperatingWindow window() {
         var mode = closed ? WindowMode.CLOSED : allDay ? WindowMode.ALL_DAY
                 : overnight ? WindowMode.OVERNIGHT : WindowMode.OPEN;

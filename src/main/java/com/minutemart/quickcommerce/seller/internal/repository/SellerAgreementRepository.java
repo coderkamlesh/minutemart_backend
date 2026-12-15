@@ -5,7 +5,6 @@ import com.minutemart.quickcommerce.seller.internal.enums.AgreementStatus;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,13 +27,4 @@ public interface SellerAgreementRepository extends JpaRepository<SellerAgreement
             """)
     List<SellerAgreement> overlapping(@Param("seller") UUID sellerId, @Param("status") AgreementStatus status,
             @Param("start") LocalDate start, @Param("until") LocalDate until);
-
-    @Query("""
-            select a.sellerId from SellerAgreement a
-            where a.sellerId in :ids and a.status = :status
-              and a.effectiveFrom <= :today and a.effectiveUntil >= :today
-            group by a.sellerId having count(a) = 1
-            """)
-    Set<UUID> withCurrentAgreement(@Param("ids") Set<UUID> ids, @Param("status") AgreementStatus status,
-            @Param("today") LocalDate today);
 }
