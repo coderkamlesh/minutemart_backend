@@ -1,6 +1,9 @@
 package com.minutemart.quickcommerce.catalog.internal.service;
 
 import com.minutemart.quickcommerce.catalog.api.CatalogSkuApi;
+import com.minutemart.quickcommerce.catalog.api.SkuCandidate;
+import com.minutemart.quickcommerce.catalog.api.SkuCandidatePage;
+import com.minutemart.quickcommerce.catalog.api.SkuCandidateQuery;
 import com.minutemart.quickcommerce.catalog.api.SkuSnapshot;
 import com.minutemart.quickcommerce.catalog.api.SkuStatus;
 import com.minutemart.quickcommerce.catalog.internal.dto.BrandResponse;
