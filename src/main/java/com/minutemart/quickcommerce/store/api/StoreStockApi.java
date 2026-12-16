@@ -11,6 +11,7 @@ public interface StoreStockApi {
 
     void lockSite(UUID store);
     void requireKeeper(UUID store, UUID actor, Set<String> roles);
+    void requireManager(UUID store, UUID actor, Set<String> roles);
     void requireRead(UUID store, UUID actor, Set<String> roles);
     List<Bin> bins(UUID store, String storageType);
     void adjust(UUID store, UUID bin, String storageType, BigDecimal delta, UUID actor);

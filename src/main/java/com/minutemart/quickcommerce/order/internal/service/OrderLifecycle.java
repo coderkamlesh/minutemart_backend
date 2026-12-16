@@ -38,7 +38,8 @@ class OrderLifecycle {
     }
 
     private Optional<OrderWork> resolveHold(OrderWork work) {
-        if (work.status() == OrderStatus.CONFIRMED || work.status() == OrderStatus.CANCELLED) {
+        if (work.status() == OrderStatus.CONFIRMED || work.status() == OrderStatus.CANCELLED
+                || work.status() == OrderStatus.RETURNED) {
             return Optional.of(work);
         }
         var hold = inventory.getByOrderId(work.orderId())

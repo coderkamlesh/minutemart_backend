@@ -2,6 +2,8 @@ package com.minutemart.quickcommerce.delivery.internal.web;
 
 import com.minutemart.quickcommerce.delivery.internal.dto.DeliveryProof;
 import com.minutemart.quickcommerce.delivery.internal.dto.PartnerTrip;
+import com.minutemart.quickcommerce.delivery.internal.dto.ReturnProof;
+import com.minutemart.quickcommerce.delivery.internal.dto.ReturnRequest;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripCompleteRequest;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripFailureRequest;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripProgress;
@@ -9,6 +11,8 @@ import com.minutemart.quickcommerce.delivery.internal.dto.TripReceipt;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripStartRequest;
 import com.minutemart.quickcommerce.delivery.internal.service.CustomerTripService;
 import com.minutemart.quickcommerce.delivery.internal.service.PartnerTripService;
+import com.minutemart.quickcommerce.delivery.internal.service.ReturnConfirmationService;
+import com.minutemart.quickcommerce.fulfillment.api.PackageReturnApi;
 import com.minutemart.quickcommerce.shared.response.ApiResponse;
 import com.minutemart.quickcommerce.shared.security.AuthenticatedAccount;
 import jakarta.validation.Valid;
@@ -36,6 +40,7 @@ class TripController {
 
     private final PartnerTripService partners;
     private final CustomerTripService customers;
+    private final ReturnConfirmationService returns;
 
     @GetMapping(PARTNER + "/trip")
     ResponseEntity<ApiResponse<PartnerTrip>> trip(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID assignmentId) {
@@ -68,6 +73,21 @@ class TripController {
             @Valid @RequestBody TripCompleteRequest request) {
         return ok(partners.complete(AuthenticatedAccount.accountId(jwt), roles(jwt), assignmentId, request),
                 "Delivery completed.");
+    }
+
+    @PostMapping(PARTNER + "/return-proof")
+    ResponseEntity<ApiResponse<ReturnProof>> returnProof(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID assignmentId) {
+        return ok(partners.returnProof(AuthenticatedAccount.accountId(jwt), roles(jwt), assignmentId),
+                "Return proof issued.");
+    }
+
+    @PostMapping("/stores/{storeId}/packages/{packageId}/return")
+    ResponseEntity<ApiResponse<PackageReturnApi.Receipt>> receiveReturn(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID storeId, @PathVariable UUID packageId,
+            @Valid @RequestBody ReturnRequest request) {
+        return ok(returns.confirm(storeId, packageId, AuthenticatedAccount.accountId(jwt), roles(jwt), request),
+                "Return received.");
     }
 
     @GetMapping(CUSTOMER + "/delivery")

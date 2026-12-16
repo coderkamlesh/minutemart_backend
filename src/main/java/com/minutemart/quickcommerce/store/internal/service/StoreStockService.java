@@ -37,6 +37,10 @@ class StoreStockService implements StoreStockApi {
         access.requireAssignment(store, actor, roles, StaffDesignation.STORE_KEEPER);
     }
 
+    public void requireManager(UUID store, UUID actor, Set<String> roles) {
+        access.requireAssignment(store, actor, roles, StaffDesignation.MANAGER);
+    }
+
     public void requireRead(UUID store, UUID actor, Set<String> roles) {
         access.requireRead(store, actor, roles, StaffDesignation.STORE_KEEPER);
     }

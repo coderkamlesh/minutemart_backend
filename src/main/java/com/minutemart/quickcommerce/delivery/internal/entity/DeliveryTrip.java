@@ -109,6 +109,14 @@ public class DeliveryTrip {
         status = TripStatus.IN_TRANSIT;
     }
 
+    public void returned() {
+        if (status != TripStatus.RETURN_PENDING) {
+            throw conflict();
+        }
+        clearProof();
+        status = TripStatus.RETURNED;
+    }
+
     private void clearProof() {
         proofHash = null;
         proofExpiresAt = null;

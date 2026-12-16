@@ -50,6 +50,17 @@ class OrderPayments {
             return RefundStatus.NONE;
         }
         var state = payment.get();
+        if (work.status() == OrderStatus.RETURNED) {
+            if (state.acceptedAttemptId().isEmpty()) {
+                return RefundStatus.NONE;
+            }
+            if (state.refunds().isEmpty()) {
+                payments.requestRefund(work.orderId(), "return:" + work.orderId());
+                return RefundStatus.PENDING;
+            }
+            return state.refunds().stream().anyMatch(refund -> !refund.completed())
+                    ? RefundStatus.PENDING : RefundStatus.REFUNDED;
+        }
         boolean rejected = work.status() == OrderStatus.CANCELLED || work.status() == OrderStatus.EXPIRED;
         if (rejected && state.acceptedAttemptId().isPresent()
                 && state.refunds().stream().noneMatch(r -> r.reason() == RefundReason.ORDER_REQUEST)) {

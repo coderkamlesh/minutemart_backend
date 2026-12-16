@@ -14,6 +14,8 @@ public enum PickError implements ErrorCode {
     PACKAGE_NOT_FOUND("Package not found."),
     PACKAGE_CONFLICT("Package label, operation or task already used."),
     PACKAGE_NOT_READY("Packing requires a removed task with complete scan totals."),
+    PACKAGE_RETURN_CONFLICT("Return receipt or inspection conflicts with the saved state."),
+    RETURN_STOCK_REJECTED("Returned packs cannot be restocked into the selected bin."),
     PICK_PAGE_INVALID("Page must be nonnegative.");
 
     private final String message;

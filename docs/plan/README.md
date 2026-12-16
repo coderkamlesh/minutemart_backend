@@ -1,8 +1,8 @@
 # MinuteMart development roadmap
 
-**Resume here: V66 — decide store receipt, inspection and refund eligibility for packages in RETURN_PENDING.**
+**Resume here: verify V66 store returns and V67 notifications.**
 
-Phase 4 suites and module boundaries passed on 2026-12-16 (81 tests). Latest migration: V65. Fresh and upgrade migration verification remains separate.
+Phase 4 suites and module boundaries passed on 2026-12-16 (81 tests). Latest migration: V67. Fresh and upgrade migration verification remains separate.
 
 ## How to use this plan
 
@@ -22,7 +22,7 @@ Phase 4 suites and module boundaries passed on 2026-12-16 (81 tests). Latest mig
 | 3. Supply chain | `warehouse` → `store` → `inventory` | Implemented through 3.27 · tests passing | Receive a purchase order, move stock to a dark store and reconcile both locations without double counting. |
 | 4. Product discovery | `pricing` → `promotion` → `serviceability` → `search` | 4.1–4.4 implemented · tests passing | An address resolves to an eligible store. Search shows available products with correct prices and offers. |
 | 5. Commerce | `cart` → `order` → `payment` | 36 targeted tests passed · exit checks deferred | Mock checkout is available only in dev/test. Live payments remain disabled. |
-| 6. Order execution | `fulfillment` → `delivery` → `notification` | 6.2 packing implemented · verification pending | Store custody until authorized handoff. Manager review and delivery pending. |
+| 6. Order execution | `fulfillment` → `delivery` → `notification` | 6.3 returns and 6.4 notifications implemented · verification pending | Store custody until authorized handoff. Return inspection, refund and notification outbox implemented. |
 
 ## Phase 1 — Foundation
 

@@ -81,6 +81,39 @@ public class TripOperations {
                 .reason(request.reason()).build();
     }
 
+    public TripReceipt recordReturn(UUID packageId, UUID assignmentId, UUID operationId, UUID keeperId,
+            int attemptNumber, Instant now) {
+        var replay = db.query("""
+                SELECT package_id, actor_id, outcome, occurred_at, attempt_number
+                FROM delivery.trip_operation WHERE operation_id = :operation
+                """, Map.of("operation", operationId), (rs, row) -> {
+            if (!packageId.equals(rs.getObject("package_id", UUID.class))
+                    || !keeperId.equals(rs.getObject("actor_id", UUID.class))) {
+                throw conflict();
+            }
+            return TripReceipt.builder().operationId(operationId).assignmentId(assignmentId)
+                    .status(TripStatus.valueOf(rs.getString("outcome")))
+                    .occurredAt(rs.getTimestamp("occurred_at").toInstant())
+                    .attemptNumber(rs.getInt("attempt_number")).build();
+        }).stream().findFirst();
+        if (replay.isPresent()) {
+            return replay.get();
+        }
+        int count = db.update("""
+                INSERT INTO delivery.trip_operation
+                    (operation_id, package_id, actor_id, outcome, occurred_at, proof_hash,
+                     action, attempt_number, failure_reason)
+                VALUES (:operation, :package, :actor, 'RETURNED', :occurred, NULL, 'RETURN', :attempt, NULL)
+                ON CONFLICT (operation_id) DO NOTHING
+                """, Map.of("operation", operationId, "package", packageId, "actor", keeperId,
+                "occurred", Timestamp.from(now), "attempt", attemptNumber));
+        if (count != 1) {
+            throw conflict();
+        }
+        return TripReceipt.builder().operationId(operationId).assignmentId(assignmentId)
+                .status(TripStatus.RETURNED).occurredAt(now).attemptNumber(attemptNumber).build();
+    }
+
     private String reason(Request request) {
         return request.reason() == null ? null : request.reason().name();
     }

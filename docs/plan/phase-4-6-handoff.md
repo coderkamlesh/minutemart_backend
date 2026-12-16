@@ -1,6 +1,6 @@
 # MinuteMart — Phases 4–6 implementation handoff
 
-**Resume: V66 — decide store receipt, inspection and refund eligibility.** RETURN_PENDING packages remain with the partner. Manager review is pending. Live checkout remains disabled. Mock customer payments are available in dev/test only.
+**Resume: verify V66 store returns and V67 notifications.** Returned packages are received by a store keeper and inspected. Notifications are queued to a log-only sender. Live checkout remains disabled. Mock customer payments are available in dev/test only.
 
 ## Fresh-session prompt
 
@@ -172,6 +172,7 @@ Serialize by order revision and recheck after external steps. Recover a confirme
 | 6.3 V63 | Combined targeted tests passed | ADR 0030. User reported BUILD SUCCESS on 2026-12-16 at 17:56:56: 44 passed, zero failures, errors or skips. | Separate migration, real handoff and restart checks pending. |
 | 6.3 V64 | Combined rerun pending | ADR 0031. The user reported 67 tests, 1 intake concurrency error, 0 failures or skips. After the intake conflict fix, concurrentBackfillAndLiveIntakeCreateOneReceipt passed in isolation at 18:14:53 on 2026-12-16. | Verify combined suites, fresh install, upgrade, real QR handoff and restart replay. |
 | 6.3 V65 | Targeted tests passed | ADR 0032. User reported BUILD SUCCESS on 2026-12-16 at 18:26:32 +05:30: 16 passed, including 12 TripIntegrationTests; 0 failures, errors or skips. | Fresh V65, V64 upgrade, full combined rerun and process restart replay remain pending. |
-| 6.3–6.4 | Planned | Store receipt, inspection, refunds, order synchronization and notifications | Decide V66 return acceptance and inspection policy. |
+| 6.3 V66 | Implemented; verification pending | ADR 0033. Two-party store return receipt, inspection with SALEABLE/DAMAGED/EXPIRED/MISSING, RETURN_IN restock, order RETURNED and full refund through the existing reconciliation workflow. V66 migration. Tests added, not executed. | Verify fresh V66 and V65 upgrade, module boundaries, return and refund suites before 6.4 notifications. |
+| 6.4 V67 | Implemented; verification pending | ADR 0034. Transactional outbox with a log sender, ORDER_CONFIRMED/ORDER_READY/REFUND_COMPLETED milestones, recipient through order::api, dedup unique key, five-attempt backoff and 90-day retention. V67 migration. Tests added, not executed. | Verify fresh V67 and V66 upgrade, module boundaries, dedup replay, backoff/abandonment and retention. |
 
 Append per session: `slice | status | approved decisions/ADR, changed paths, migration, contract, checks actually run and result | pending risks, next exact action`. Use sanitized traces for phase exits. Never record credentials or real customer data.

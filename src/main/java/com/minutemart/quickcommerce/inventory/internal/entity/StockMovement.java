@@ -74,7 +74,7 @@ public class StockMovement {
 
     public long onHandDelta() {
         return switch (movementType) {
-            case PUTAWAY, TRANSFER_IN, ADJUSTMENT_IN -> quantity;
+            case PUTAWAY, TRANSFER_IN, ADJUSTMENT_IN, RETURN_IN -> quantity;
             case ORDER_OUT, TRANSFER_OUT, ADJUSTMENT_OUT, DAMAGE_OUT, EXPIRY_OUT, WASTAGE_OUT -> -quantity;
         };
     }

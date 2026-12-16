@@ -1,6 +1,7 @@
 package com.minutemart.quickcommerce.delivery.internal.service;
 
 import com.minutemart.quickcommerce.delivery.internal.dto.PartnerTrip;
+import com.minutemart.quickcommerce.delivery.internal.dto.ReturnProof;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripCompleteRequest;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripFailureRequest;
 import com.minutemart.quickcommerce.delivery.internal.dto.TripReceipt;
@@ -30,6 +31,7 @@ public class PartnerTripService {
     private final OrderDeliveryApi orders;
     private final DeliveryTripRepository trips;
     private final TripOperations operations;
+    private final ReturnProofs proofs;
 
     public PartnerTrip get(UUID account, Set<String> roles, UUID assignment) {
         var context = access.partner(account, roles, assignment);
@@ -85,8 +87,17 @@ public class PartnerTripService {
                 context.started().complete(request.proofHash(), now);
                 yield context.progress();
             }
+            case RETURN -> throw conflict();
         };
         return operations.record(route, request, progress, now);
+    }
+
+    public ReturnProof returnProof(UUID account, Set<String> roles, UUID assignment) {
+        var context = access.partner(account, roles, assignment);
+        if (context.progress().status() != TripStatus.RETURN_PENDING) {
+            throw conflict();
+        }
+        return proofs.issue(assignment);
     }
 
     private TripException conflict() {

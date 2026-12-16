@@ -9,7 +9,8 @@ public enum MovementType {
     PUTAWAY(MovementReferenceType.PUTAWAY_ITEM),
     ORDER_OUT(MovementReferenceType.ORDER_ALLOCATION),
     TRANSFER_OUT(MovementReferenceType.TRANSFER_DISPATCH_ITEM),
-    TRANSFER_IN(MovementReferenceType.TRANSFER_RECEIPT_ITEM);
+    TRANSFER_IN(MovementReferenceType.TRANSFER_RECEIPT_ITEM),
+    RETURN_IN(MovementReferenceType.PACKAGE_RETURN_ITEM);
 
     private final MovementReferenceType referenceType;
 

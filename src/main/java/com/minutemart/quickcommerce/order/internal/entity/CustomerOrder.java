@@ -4,6 +4,7 @@ import com.minutemart.quickcommerce.cart.api.CartCheckout;
 import com.minutemart.quickcommerce.inventory.api.StockReservationApi.ReservationResult;
 import com.minutemart.quickcommerce.inventory.api.StockReservationApi.Status;
 import com.minutemart.quickcommerce.order.api.OrderDeliveryApi.Destination;
+import com.minutemart.quickcommerce.order.api.OrderNotificationApi.Recipient;
 import com.minutemart.quickcommerce.order.api.OrderPickApi.ClaimResult;
 import com.minutemart.quickcommerce.order.api.OrderPickApi.PickSource;
 import com.minutemart.quickcommerce.order.internal.dto.CheckoutRequest;
@@ -118,6 +119,8 @@ public class CustomerOrder {
     private Instant finishedAt;
     @Column(name = "reconcile_at")
     private Instant reconcileAt;
+    @Column(name = "returned_at")
+    private Instant returnedAt;
     @Column(name = "claim_id")
     private UUID claimId;
     @Column(name = "cart_pending")
@@ -235,6 +238,15 @@ public class CustomerOrder {
         wake(now);
     }
 
+    public void returnPackage(Instant now) {
+        if (status != OrderStatus.CONFIRMED) {
+            return;
+        }
+        status = OrderStatus.RETURNED;
+        returnedAt = now;
+        wake(now);
+    }
+
     public void wake(Instant now) {
         if (reservationId != null) {
             claimId = null;
@@ -308,6 +320,13 @@ public class CustomerOrder {
         }
     }
 
+    public Optional<Recipient> notificationRecipient() {
+        if (recipientPhone == null || recipientPhone.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Recipient(recipientName, recipientPhone));
+    }
+
     public Optional<Destination> deliveryDestination() {
         if (status != OrderStatus.CONFIRMED || pickTaskId == null) {
             return Optional.empty();
@@ -357,7 +376,9 @@ public class CustomerOrder {
         var current = response(now).status();
         if (current != OrderStatus.RESERVING && current != OrderStatus.AWAITING_PAYMENT
                 && current != OrderStatus.CONFIRMING && current != OrderStatus.CANCELLING) {
-            entries.add(new OrderHistory.Entry(current, status == OrderStatus.AWAITING_PAYMENT ? expiresAt : finishedAt));
+            var at = current == OrderStatus.RETURNED ? returnedAt
+                    : status == OrderStatus.AWAITING_PAYMENT ? expiresAt : finishedAt;
+            entries.add(new OrderHistory.Entry(current, at));
         }
         return new OrderHistory(id, refundStatus, entries);
     }

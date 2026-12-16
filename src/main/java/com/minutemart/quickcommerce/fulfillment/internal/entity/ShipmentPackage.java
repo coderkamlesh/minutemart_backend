@@ -36,8 +36,10 @@ public class ShipmentPackage {
     private UUID id;
     @Column(name = "task_id", updatable = false)
     private UUID taskId;
+    @Getter
     @Column(name = "order_id", updatable = false)
     private UUID orderId;
+    @Getter
     @Column(name = "store_id", updatable = false)
     private UUID storeId;
     @Column(name = "operation_id", updatable = false)
@@ -131,6 +133,10 @@ public class ShipmentPackage {
     private Receipt pickupReceipt() {
         return Receipt.builder().transferId(transferId).packageId(id).assignmentId(pickupAssignmentId)
                 .partnerId(pickupPartnerId).handedOverBy(handedOverBy).pickedUpAt(pickedUpAt).build();
+    }
+
+    public PackageCustody custody() {
+        return custody;
     }
 
     public PackageReady readyEvent() {
