@@ -1,21 +1,18 @@
 Cart
 ├── id
 ├── customer_id
+├── address_id
 ├── store_id
 ├── status
 ├── expires_at
-└── version
+├── version
+├── created_at
+└── updated_at
 
 CartItem
 ├── id
 ├── cart_id
 ├── sku_id
 ├── quantity
-├── added_unit_price
-└── added_at
-
-CartCoupon
-├── id
-├── cart_id
-├── coupon_code
-└── applied_at
+├── added_at
+└── updated_at

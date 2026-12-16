@@ -91,7 +91,11 @@ public class Stock {
     }
 
     public void dispatchReserved(long packs) {
-        releaseTransfer(packs, false);
+        consumeReserved(packs);
+    }
+
+    public void consumeReserved(long packs) {
+        release(packs, false);
         onHandQuantity -= packs;
     }
 

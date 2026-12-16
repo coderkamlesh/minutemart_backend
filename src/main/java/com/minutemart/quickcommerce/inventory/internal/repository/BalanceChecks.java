@@ -34,6 +34,17 @@ public class BalanceChecks {
                 FROM inventory.stock s
                 WHERE s.stock_location_id=:location
                 UNION ALL
+                SELECT 'ORDER_OUT' category,a.id resource_id,
+                       CASE WHEN r.status='CONSUMED' THEN a.quantity ELSE 0 END expected_value,
+                       coalesce(m.quantity,0) actual_value
+                FROM inventory.stock_reservation_allocation a
+                JOIN inventory.stock_reservation_item i ON i.id=a.reservation_item_id
+                JOIN inventory.stock_reservation r ON r.id=i.reservation_id
+                JOIN inventory.stock s ON s.id=a.stock_id
+                LEFT JOIN inventory.stock_movement m ON m.reference_type='ORDER_ALLOCATION'
+                    AND m.reference_id=a.id AND m.stock_id=a.stock_id AND m.movement_type='ORDER_OUT'
+                WHERE s.stock_location_id=:location
+                UNION ALL
                 SELECT 'EXPIRED_FREE' category,s.id resource_id,0 expected_value,
                        s.on_hand_quantity-s.reserved_quantity-s.blocked_quantity actual_value
                 FROM inventory.stock s JOIN inventory.inventory_batch b ON b.id=s.batch_id

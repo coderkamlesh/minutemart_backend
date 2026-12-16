@@ -68,7 +68,7 @@ class OrderReservationService implements StockReservationApi {
         return switch (Status.valueOf(row.status())) {
             case ACTIVE -> change(row, Status.CONFIRMED, null).result();
             case CONFIRMED, EXPIRED -> row.result();
-            case RELEASED -> throw conflict();
+            case RELEASED, CONSUMED -> throw conflict();
         };
     }
 
@@ -81,6 +81,7 @@ class OrderReservationService implements StockReservationApi {
         return switch (Status.valueOf(row.status())) {
             case ACTIVE, CONFIRMED -> change(row, Status.RELEASED, command.reason()).result();
             case RELEASED, EXPIRED -> row.result();
+            case CONSUMED -> throw conflict();
         };
     }
 

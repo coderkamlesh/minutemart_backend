@@ -2,7 +2,9 @@
         allowedDependencies = {
                 "cart :: api",
                 "customer :: api",
-                "payment :: api"
+                "inventory :: api",
+                "payment :: api",
+                "payment :: events"
         }
 )
 package com.minutemart.quickcommerce.order;

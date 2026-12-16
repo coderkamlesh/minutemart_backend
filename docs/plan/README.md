@@ -1,8 +1,8 @@
 # MinuteMart development roadmap
 
-**Resume here: verify V51 and the Phase 4.4 search slice, then start Phase 5.1 cart decisions.**
+**Resume here: V66 — decide store receipt, inspection and refund eligibility for packages in RETURN_PENDING.**
 
-The recorded test pass on 2026-12-15 predates the audit and search changes. Last migration: V51. Verify both fresh and V50 upgrade paths, module boundaries and the new regressions.
+Phase 4 suites and module boundaries passed on 2026-12-16 (81 tests). Latest migration: V65. Fresh and upgrade migration verification remains separate.
 
 ## How to use this plan
 
@@ -20,9 +20,9 @@ The recorded test pass on 2026-12-15 predates the audit and search changes. Last
 | 1. Foundation | `shared` → `identity` → `customer`; `storage` supports media | Implemented | A customer signs in, registers, manages their own address and profile, and cannot access another customer's private image. |
 | 2. Product onboarding | `seller` → existing `catalog` → seller listings | Implemented · verification pending | An approved seller lists an existing SKU. An unauthorized seller cannot change that listing. |
 | 3. Supply chain | `warehouse` → `store` → `inventory` | Implemented through 3.27 · tests passing | Receive a purchase order, move stock to a dark store and reconcile both locations without double counting. |
-| 4. Product discovery | `pricing` → `promotion` → `serviceability` → `search` | 4.1–4.4 implemented · verification pending | An address resolves to an eligible store. Search shows available products with correct prices and offers. |
-| 5. Commerce | `cart` → `order` → `payment` | Planned | Checkout reserves stock once. Payment success confirms the order; failure or expiry releases the reservation. |
-| 6. Order execution | `fulfillment` → `delivery` → `notification` | Planned | A confirmed order is picked, packed, assigned, delivered and communicated without duplicate actions on retry. |
+| 4. Product discovery | `pricing` → `promotion` → `serviceability` → `search` | 4.1–4.4 implemented · tests passing | An address resolves to an eligible store. Search shows available products with correct prices and offers. |
+| 5. Commerce | `cart` → `order` → `payment` | 36 targeted tests passed · exit checks deferred | Mock checkout is available only in dev/test. Live payments remain disabled. |
+| 6. Order execution | `fulfillment` → `delivery` → `notification` | 6.2 packing implemented · verification pending | Store custody until authorized handoff. Manager review and delivery pending. |
 
 ## Phase 1 — Foundation
 
@@ -349,21 +349,21 @@ V39 creates transfer demand, allocation and history. V40 adds dispatch and wareh
 
 ## Phase 4 — Product discovery
 
-### 4.1 — Store/SKU pricing (V51 verification pending)
+### 4.1 — Store/SKU pricing (implemented, tests passing)
 
-V48 adds pricing-owned store/SKU price intervals `[effective_from, effective_until)` with INR, two-decimal, tax-inclusive amounts, per-scope revisions, append-only history and concurrency serialization through `price_scope` row locks. Admin routes live under `/api/v1/admin/pricing/prices`; `PricingApi.findEffectivePrices(storeId, skuIds, asOf)` returns effective quotes or no entry for missing prices. See [ADR 0014](../adr/0014-store-sku-pricing.md). Pre-audit tests passed (`mvn test`, 2026-12-15) for boundary switching, overlap concurrency, stale/end conflicts, authorization and lookup isolation; module boundaries pass `ArchitectureTests`. Fresh-database migration remains unverified.
+V48 adds pricing-owned store/SKU price intervals `[effective_from, effective_until)` with INR, two-decimal, tax-inclusive amounts, per-scope revisions, append-only history and concurrency serialization through `price_scope` row locks. Admin routes live under `/api/v1/admin/pricing/prices`; `PricingApi.findEffectivePrices(storeId, skuIds, asOf)` returns effective quotes or no entry for missing prices. See [ADR 0014](../adr/0014-store-sku-pricing.md). Phase 4 suites and `ArchitectureTests` passed on 2026-12-16 (81 tests), covering boundary switching, overlap concurrency, stale/end conflicts, authorization and lookup isolation. V50→V51 upgrade path remains pending.
 
 ### 4.2 — Promotion (implemented, tests passing)
 
-V49 adds promotion-owned automatic per-line offers scoped to one `(storeId, skuId)` with `FLAT` (INR per pack) or `PERCENTAGE` (up to 100, optional `maxDiscount` cap per line) rules over `[effective_from, effective_until)`. Admin routes live under `/api/v1/admin/promotions` with schedule, list, get, history, end and disable operations. `PromotionApi.evaluate(storeId, lines, asOf)` returns the best single offer per line with rule, version, reason, base, discount and net. Highest discount wins and the lowest promotion UUID breaks ties; discount rounds once per line using HALF_UP and is clamped to the line base, allowing zero payable. See [ADR 0015](../adr/0015-promotion-rules.md). Pre-audit tests passed (`mvn test`, 2026-12-15) for rounding/cap/tie cases, lifecycle concurrency, authorization and evaluation validation; module boundaries pass `ArchitectureTests`. Fresh-database migration remains unverified.
+V49 adds promotion-owned automatic per-line offers scoped to one `(storeId, skuId)` with `FLAT` (INR per pack) or `PERCENTAGE` (up to 100, optional `maxDiscount` cap per line) rules over `[effective_from, effective_until)`. Admin routes live under `/api/v1/admin/promotions` with schedule, list, get, history, end and disable operations. `PromotionApi.evaluate(storeId, lines, asOf)` returns the best single offer per line with rule, version, reason, base, discount and net. Highest discount wins and the lowest promotion UUID breaks ties; discount rounds once per line using HALF_UP and is clamped to the line base, allowing zero payable. See [ADR 0015](../adr/0015-promotion-rules.md). Phase 4 suites and `ArchitectureTests` passed on 2026-12-16 (81 tests), covering rounding/cap/tie cases, lifecycle concurrency, authorization and evaluation validation.
 
-### 4.3 — Serviceability (batch resolution verification pending)
+### 4.3 — Serviceability (implemented, tests passing)
 
-V50 adds serviceability-owned India-only postal coverage: `coverage_scope` holds one revision anchor per `(countryCode, postalCode)` and `store_coverage` maps PINs to stores with priority 1–1000 and `ACTIVE`/`INACTIVE` status. `ServiceabilityApi.resolve(customerId, addressId)` validates address ownership and format, resolves the highest-ranked mapping whose store currently accepts orders, falls back to lower-ranked stores, and returns `SERVICEABLE`, `UNCOVERED`, `TEMPORARILY_CLOSED` or `INVALID_ADDRESS` with the coverage revision. Admin routes live under `/api/v1/admin/serviceability/coverage`. See [ADR 0016](../adr/0016-serviceability-coverage.md). Pre-audit tests passed (`mvn test`, 2026-12-15) for priority and closed-store fallback, revision increments, duplicate/stale writes, authorization and paging; module boundaries pass `ArchitectureTests`. Fresh-database migration remains unverified.
+V50 adds serviceability-owned India-only postal coverage: `coverage_scope` holds one revision anchor per `(countryCode, postalCode)` and `store_coverage` maps PINs to stores with priority 1–1000 and `ACTIVE`/`INACTIVE` status. `ServiceabilityApi.resolve(customerId, addressId)` validates address ownership and format, resolves the highest-ranked mapping whose store currently accepts orders, falls back to lower-ranked stores, and returns `SERVICEABLE`, `UNCOVERED`, `TEMPORARILY_CLOSED` or `INVALID_ADDRESS` with the coverage revision. Admin routes live under `/api/v1/admin/serviceability/coverage`. See [ADR 0016](../adr/0016-serviceability-coverage.md). Phase 4 suites and `ArchitectureTests` passed on 2026-12-16 (81 tests), covering priority and closed-store fallback, revision increments, duplicate/stale writes, authorization and paging.
 
-**Audit follow-up:** V51 preserves repeated price shortenings. Coverage resolution reads rankings and revision together, batches intake checks and ignores unchanged priorities. Verify repeated shortening, stale writes, concurrent re-ranking, inactive scopes, real address ownership, UUID ties and closed-store fallback. Confirm store query count stays bounded as candidates increase.
+**Audit follow-up:** V51 preserves repeated price shortenings. Coverage resolution reads rankings and revision together, batches intake checks and ignores unchanged priorities. Repeated shortening, stale writes, concurrent re-ranking, inactive scopes, real address ownership, UUID ties and closed-store fallback are covered by the 2026-12-16 pass; V50→V51 upgrade path remains pending.
 
-### 4.4 — Search (implemented, verification pending)
+### 4.4 — Search (implemented, tests passing)
 
 Search is a read-only composition facade; it adds no tables, migration or index. [ADR 0017](../adr/0017-search-live-composition.md) defines the rules.
 
@@ -374,7 +374,7 @@ Search is a read-only composition facade; it adds no tables, migration or index.
 - Each batch is filtered by store assortment, unexpired free packs, effective INR price and one-pack automatic offers at one quote time. Results include display, pack, store, available packs, base/discount/net amounts, price revision and promotion identity.
 - The response cursor advances past the last examined candidate, so sparse pages neither loop nor skip. At most 250 candidates are examined per request. Cart and checkout must revalidate.
 
-Verification pending: catalog candidate pagination on a real database, sparse-page continuation, keyword escaping, store fallback, hiding of unpriced or out-of-stock items, offer join and module boundaries.
+Verification: Phase 4 suites and `ArchitectureTests` passed on 2026-12-16 (81 tests). V50→V51 upgrade path remains pending.
 
 Phase 4 discovery items:
 
@@ -387,6 +387,22 @@ Verify that an out-of-area address cannot order and that unavailable or unpublis
 
 ## Phase 5 — Commerce
 
+### 5.1 — Cart and authoritative quote (V52, cart suite passed)
+
+V52 adds `cart.cart` and `cart.cart_item` with one ACTIVE cart per customer, 30-day lazy expiry, 500-line limit and 1–99 packs per line. Customer routes under `/api/v1/customer/cart` provide owner-scoped read, address set/replace, add/set/remove/clear with `expectedRevision`. Quotes revalidate assortment, availability, price and offers live; invalid lines stay visible and block checkout. `CartApi.evaluateCheckout` and `CartApi.completeCheckout` expose fresh evaluation and conditional completion with revision and fingerprint checks. See [ADR 0018](../adr/0018-cart-authoritative-quote.md). On 2026-12-16 the reported run passed 8 tests (7 CartIntegrationTests). Fresh and upgrade paths and the identity of the eighth test were not shown.
+
+### 5.2 — Order intent and reservation (V53, targeted tests passed)
+
+Customer checkout persists one order per cart revision and replays identical requests by customer and checkout key. Inventory holds are recovered by order ID. See [ADR 0019](../adr/0019-order-intent-reservation.md). The 2026-12-16 targeted run passed all 17 tests including 7 OrderCheckoutIntegrationTests. Fresh and upgrade migrations still need separate evidence.
+
+### 5.3 — Payment attempts and full refunds (V54, targeted tests passed)
+
+[ADR 0020](../adr/0020-payment-attempts-refunds.md) covers payment attempts, duplicate captures and full refund requests. The 2026-12-16 rerun passed all 27 targeted tests, including 10 PaymentIntegrationTests. Live provider integration remains deferred. See [ADR 0026](../adr/0026-mock-payment-gateway.md) for mock checkout and simulation.
+
+### 5.4 — Confirmation, cancellation and recovery (V55, targeted tests passed)
+
+[ADR 0021](../adr/0021-order-confirmation-recovery.md) covers order decisions and recovery. The user reported 36 passing tests on 2026-12-16 and deferred fresh V55, V54 upgrade, real process restart and provider checks to proceed with 6.1. Paid checkout remains disabled.
+
 1. **Cart:** scope items to the customer and selected store. Define quantity limits and behavior when the address or store changes.
 2. **Order:** revalidate price and availability, reserve stock, snapshot items and delivery address, and make repeated checkout requests idempotent.
 3. **Payment:** handle payment attempts, duplicate or late callbacks, expiry, cancellation and refunds. Define recovery when payment succeeds after a reservation expires.
@@ -394,6 +410,34 @@ Verify that an out-of-area address cannot order and that unavailable or unpublis
 Verify successful checkout, concurrent last-unit checkout, duplicate callbacks and abandoned checkout. Reconcile order, payment and stock states.
 
 ## Phase 6 — Order execution
+
+### 6.1 — Pick tasks, scans and shortages (V56–V57, targeted tests passed)
+
+[ADR 0022](../adr/0022-pick-authorization.md) covers task intake and claims. [ADR 0023](../adr/0023-pick-scan-verification.md) covers scan verification and shortage freezes. The 2026-12-16 targeted run passed 50 tests.
+
+### 6.2 — Removal and packing (targeted tests passed)
+
+[ADR 0024](../adr/0024-order-stock-consumption.md) covers stock removal and bin capacity. The user reported 57 passing tests on 2026-12-16. Actual store capacity rollback still needs separate evidence.
+
+[ADR 0025](../adr/0025-package-ready-store-custody.md) covers sealing and store custody. The V59/V60 run passed 25 tests on 2026-12-16. Manager review and physical custody transfer remain pending.
+
+### 6.3 — V65 targeted tests passed; full V64 rerun pending
+
+On 2026-12-16, the V65 targeted run passed all 16 tests, including 12 TripIntegrationTests. No failures, errors or skips.
+
+[ADR 0032](../adr/0032-delivery-attempts.md) covers a single retry, customer refusal and routing to the original store. Partner custody continues until receipt.
+
+[ADR 0029](../adr/0029-manual-delivery-assignment.md) covers assignment and immutable receipts. The combined V62 run passed 36 tests on 2026-12-16.
+
+[ADR 0030](../adr/0030-two-party-package-pickup.md) covers time-limited partner proof, store keeper confirmation and custody transfer. The V63 combined run passed 44 tests on 2026-12-16.
+
+[ADR 0031](../adr/0031-delivery-trip-and-proof.md) covers pickup-based progress, scoped destination access, customer QR tokens and idempotent delivery completion.
+
+[ADR 0028](../adr/0028-delivery-partner-eligibility.md) covers ADMIN approval, suspension and role synchronization for one store per account.
+
+[ADR 0027](../adr/0027-delivery-intake.md) covers PackageReady processing and startup backfill. Custody stays with the store. Partner assignment and pickup remain planned.
+
+### Remaining Phase 6 workflow
 
 1. **Fulfillment:** create a picking task for a confirmed order, handle shortages, pack and record handoff.
 2. **Delivery:** assign a delivery partner, track progress and record completion or failed delivery.

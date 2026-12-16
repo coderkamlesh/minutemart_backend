@@ -70,5 +70,9 @@
 - Inspect existing code and dependency versions before changes; verify version-sensitive APIs against official documentation.
 - Keep changes focused, record significant architecture decisions in ADRs and report actual test results or unexecuted checks.
 
+## External Documentation
+- Resolve Spring documentation through Grounded Docs using the indexed versions: `spring-boot` 4.0.10 (project runs 4.0.8, same minor), `spring-framework` 7.0, `spring-data-jpa` 4.0, `spring-modulith` 2.0.8, `spring-security` 7.0.
+- Never abort a lookup because the exact patch version is missing; use the nearest indexed version and state the mismatch.
+
 ## References
 - [Simon Brown](https://simonbrown.je/modular-monolith/) · [Kamil Grzybek](https://github.com/kgrzybek/modular-monolith-with-ddd) · [Spring Modulith](https://docs.spring.io/spring-modulith/reference/)

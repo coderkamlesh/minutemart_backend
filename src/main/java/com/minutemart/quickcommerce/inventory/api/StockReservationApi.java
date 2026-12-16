@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /** Order-scoped holds. Confirmation retains physical stock until cancellation or fulfillment. */
 public interface StockReservationApi {
-    enum Status { ACTIVE, CONFIRMED, RELEASED, EXPIRED }
+    enum Status { ACTIVE, CONFIRMED, RELEASED, EXPIRED, CONSUMED }
     record Line(UUID skuId, long quantity) {}
     record ReserveStockCommand(UUID orderId, UUID storeId, String idempotencyKey, List<Line> lines) {
         public ReserveStockCommand {

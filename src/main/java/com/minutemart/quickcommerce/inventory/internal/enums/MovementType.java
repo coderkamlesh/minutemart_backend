@@ -7,6 +7,7 @@ public enum MovementType {
     EXPIRY_OUT(MovementReferenceType.STOCK_ADJUSTMENT),
     WASTAGE_OUT(MovementReferenceType.STOCK_ADJUSTMENT),
     PUTAWAY(MovementReferenceType.PUTAWAY_ITEM),
+    ORDER_OUT(MovementReferenceType.ORDER_ALLOCATION),
     TRANSFER_OUT(MovementReferenceType.TRANSFER_DISPATCH_ITEM),
     TRANSFER_IN(MovementReferenceType.TRANSFER_RECEIPT_ITEM);
 
