@@ -40,6 +40,10 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # Integration tests in seller, delivery, identity and media use a dedicated test database.
+      - name: Create Test Database
+        run: docker exec ${{ job.services.postgres.id }} psql -U postgres -d postgres -c "CREATE DATABASE minutemart_test;"
+
       - name: Run Verification, Tests, and Package JAR
         run: chmod +x mvnw && ./mvnw package -B
 
