@@ -1,0 +1,29 @@
+info:
+  name: Get Customer Profile
+  type: http
+  seq: 8
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/customer/profile"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Response contains customer profile", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.customerId).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

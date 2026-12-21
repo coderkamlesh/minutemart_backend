@@ -15,6 +15,10 @@ spring:
     enabled: true
     baseline-on-migrate: true
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 identity:
   security:
@@ -39,6 +43,34 @@ identity:
     max-requests-per-ip-per-hour: 20
     registration-token-ttl: 10m
     hmac-secret: ${OTP_HMAC_SECRET:}
+
+customer:
+  address:
+    max-per-customer: 15
+
+seller:
+  bank:
+    encryption-key: ${SELLER_BANK_ENCRYPTION_KEY}
+
+storage:
+  backend: ${STORAGE_BACKEND}
+  local-root: ${STORAGE_LOCAL_ROOT:}
+  max-upload-bytes: ${STORAGE_MAX_UPLOAD_BYTES}
+  pending-ttl: ${STORAGE_PENDING_TTL}
+  write-lease: ${STORAGE_WRITE_LEASE}
+  cleanup-delay: ${STORAGE_CLEANUP_DELAY}
+  retired-attempt-retention: ${STORAGE_RETIRED_ATTEMPT_RETENTION}
+  oci:
+    auth:
+      config-file-path: ${STORAGE_OCI_CONFIG_FILE_PATH:}
+
+media:
+  cdn:
+    enabled: ${MEDIA_CDN_ENABLED}
+    base-url: ${MEDIA_CDN_BASE_URL:}
+  cache:
+    browser-ttl: ${MEDIA_BROWSER_CACHE_TTL}
+    shared-ttl: ${MEDIA_SHARED_CACHE_TTL}
 
 management:
   endpoints:

@@ -1,0 +1,50 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+
+identity:
+  security:
+    allowed-origins:
+      - http://localhost:3000
+    refresh-cookie:
+      secure: false
+  jwt:
+    secret: local-only-jwt-signing-secret-min-32-bytes-key!
+  otp:
+    sender: mock
+    log-otp: true
+    hmac-secret: local-only-otp-hmac-secret-min-32-bytes-key!!
+    fixed-otps:
+      "9999999999": "999999"
+      "9999999998": "888888"
+      "9999999997": "777777"
+      "9999999996": "666666"
+      "9999999995": "555555"
+      "9999999994": "444444"
+      "9999999993": "333333"
+      "9999999992": "222222"
+
+storage:
+  backend: ${STORAGE_BACKEND:local}
+  local-root: ${STORAGE_LOCAL_ROOT:C:\DATA\minutemart}
+  max-upload-bytes: ${STORAGE_MAX_UPLOAD_BYTES:10485760}
+  pending-ttl: ${STORAGE_PENDING_TTL:24h}
+  write-lease: ${STORAGE_WRITE_LEASE:5m}
+  cleanup-delay: ${STORAGE_CLEANUP_DELAY:PT5M}
+  retired-attempt-retention: ${STORAGE_RETIRED_ATTEMPT_RETENTION:1h}
+  oci:
+    region: ${STORAGE_OCI_REGION:}
+    namespace: ${STORAGE_OCI_NAMESPACE:}
+    bucket: ${STORAGE_OCI_BUCKET:}
+    endpoint: ${STORAGE_OCI_ENDPOINT:}
+    auth:
+      mode: ${STORAGE_OCI_AUTH_MODE:config-file}
+      config-file-path: ${STORAGE_OCI_CONFIG_FILE_PATH:}
+      profile: ${STORAGE_OCI_PROFILE:DEFAULT}
+
+media:
+  cdn:
+    enabled: ${MEDIA_CDN_ENABLED:false}
+  cache:
+    browser-ttl: ${MEDIA_BROWSER_CACHE_TTL:0s}
+    shared-ttl: ${MEDIA_SHARED_CACHE_TTL:0s}

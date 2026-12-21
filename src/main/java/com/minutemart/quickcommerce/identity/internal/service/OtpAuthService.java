@@ -70,7 +70,7 @@ public class OtpAuthService {
 
             if (account.isRegistrationCompleted()) {
                 account.recordLogin(now);
-                List<RoleName> roles = accountRoleService.findOrAssignCustomerRole(account.getId());
+                List<RoleName> roles = accountRoleService.findRoles(account.getId());
                 IssuedSessionResult session = sessionIssuanceService.issueNewSession(
                         account, roles, deviceId, ipAddress, now);
                 return new VerifyOutcome.Authenticated(session);

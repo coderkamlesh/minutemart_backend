@@ -1,3 +1,5 @@
+Phase 3.9 - Warehouse receipts (V29)
+
 StockLocation
 ├── id
 ├── location_type
@@ -12,6 +14,8 @@ InventoryBatch
 ├── manufacture_date
 ├── expiry_date
 ├── unit_cost
+├── currency
+├── pack_volume_m3
 └── status
 
 Stock
@@ -25,15 +29,6 @@ Stock
 ├── blocked_quantity
 └── version
 
-StockReservation
-├── id
-├── order_id
-├── stock_id
-├── quantity
-├── status
-├── expires_at
-└── released_at
-
 StockMovement
 ├── id
 ├── stock_id
@@ -42,40 +37,174 @@ StockMovement
 ├── reference_type
 ├── reference_id
 ├── performed_by
-└── occurred_at
+├── occurred_at
+└── recorded_at
+
+Phase 3.18 - Inventory locations and movements (V37, verification pending)
+
+One location per (location_type, reference_id): WAREHOUSE or STORE.
+Create store locations on first transfer. One stock row per location, batch and bin.
+Quantities are positive catalog packs. Unique movement identity: (reference_type, reference_id).
+PUTAWAY      / PUTAWAY_ITEM           adds warehouse on-hand packs.
+TRANSFER_OUT / TRANSFER_DISPATCH_ITEM subtracts source on-hand packs.
+TRANSFER_IN  / TRANSFER_RECEIPT_ITEM  legacy reference; V43 uses placement IDs.
+Store inbound posting uses TRANSFER_PUTAWAY_ITEM from V43. Each split batch/bin posting requires its own reference ID.
+Transit belongs to the transfer, not a separate stock location.
+Lots retain supplier, SKU, dates, unit cost in INR and pack volume in cubic metres.
+An expired delivery is counted on hand and blocked when posted.
+
+Phase 3.19 - Availability and expiry (V38 indexes, verification pending)
+
+Available packs per unexpired balance = on_hand_quantity - reserved_quantity - blocked_quantity.
+A batch expires after its expiry date in Asia/Kolkata. Null expiry has no cutoff.
+Expired balances contribute zero immediately; reconciliation blocks all unreserved packs.
+FEFO reads positive available balances in expiry order, undated last, then batch ID and bin ID.
+Recheck under lock before allocation. Availability reads do not reserve stock.
+
+Phases 3.20-3.23 - Transfers (V39-V42, verification pending)
 
 StockTransfer
 ├── id
 ├── transfer_number
+├── replenishment_request_id
+├── request_number
+├── request_version
+├── warehouse_id
+├── store_id
 ├── source_location_id
 ├── destination_location_id
-├── replenishment_request_id
+├── priority
+├── approved_by
+├── approved_at
 ├── status
+├── created_at
+├── updated_at
 ├── dispatched_at
-└── received_at
+├── received_at
+└── version
 
 StockTransferItem
 ├── id
 ├── transfer_id
+├── request_item_id
+├── line_number
 ├── sku_id
-├── batch_id
+├── storage_type
 ├── requested_quantity
-├── dispatched_quantity
-└── received_quantity
+└── approved_quantity
 
-StockAdjustment
+StockTransferAllocation
 ├── id
+├── transfer_item_id
 ├── stock_id
-├── quantity_delta
+├── quantity
+├── status
+└── allocated_at
+
+StockTransferStatusHistory
+├── id
+├── transfer_id
+├── transfer_version
+├── action
+├── previous_status
+├── new_status
+├── reference_id
+├── changed_by
+└── changed_at
+
+TransferDispatch
+├── id
+├── transfer_id
+├── idempotency_key
+├── request_hash
+├── dispatched_by
+└── dispatched_at
+
+TransferDispatchItem
+├── id
+├── dispatch_id
+├── allocation_id
+├── bin_id
+├── quantity
+├── volume_m3
+├── received_quantity
+├── damaged_quantity
+└── shortage_quantity
+
+TransferReceipt
+├── id
+├── dispatch_id
+├── idempotency_key
+├── request_hash
+├── received_by
+└── received_at
+
+TransferReceiptItem
+├── id
+├── receipt_id
+├── dispatch_item_id
+├── accepted_quantity
+├── allocated_quantity (V43)
+├── damaged_quantity
+├── shortage_quantity
+└── reason
+
+TransferDiscrepancy
+├── id
+├── receipt_item_id
+├── type
+├── quantity
+├── resolution
 ├── reason
-├── approved_by
-└── status
+├── resolved_by
+└── resolved_at
+
+One transfer per approval and one demand row per approved request item.
+An allocation points to a specific source stock row (location, lot and bin).
+Dispatch consumes a reservation. Received packs include damaged packs; shortages are separate.
+Outstanding transit = dispatched - received - shortage. Accepted packs stay staged until putaway.
+
+Phase 3.24 - Store putaway (V43, verification pending)
+
+TransferReceiptItem adds allocated_quantity (0 through accepted_quantity).
+Each TRANSFER_IN uses a unique TRANSFER_PUTAWAY_ITEM reference.
+
+TransferPutaway
+├── id
+├── transfer_id
+├── receipt_id
+├── idempotency_key
+├── request_hash
+├── completed_by
+└── completed_at
+
+TransferPutawayItem
+├── id
+├── putaway_id
+├── line_number
+├── receipt_item_id
+├── bin_id
+└── quantity
+
+Phase 3.25 - Stock counts and adjustments (V44, verification pending)
+
+ADJUSTMENT_IN adds packs. ADJUSTMENT_OUT, DAMAGE_OUT, WASTAGE_OUT and EXPIRY_OUT remove packs.
+One STOCK_ADJUSTMENT reference per approved correction.
 
 StockCount
 ├── id
 ├── stock_location_id
 ├── status
-├── counted_by
+├── idempotency_key
+├── request_hash
+├── requested_by
+├── created_at
+├── reviewed_by
+├── reviewed_at
+├── version
+├── bin_id
+├── started_at
+├── submitted_at
 └── completed_at
 
 StockCountItem
@@ -83,4 +212,136 @@ StockCountItem
 ├── stock_count_id
 ├── stock_id
 ├── expected_quantity
-└── counted_quantity
+├── counted_quantity
+├── stock_version
+├── counted_by
+└── counted_at
+
+StockCountHistory
+├── id
+├── stock_count_id
+├── version
+├── previous_status
+├── new_status
+├── action
+├── reason
+├── actor
+└── occurred_at
+
+StockAdjustment
+├── id
+├── stock_location_id
+├── status
+├── idempotency_key
+├── request_hash
+├── requested_by
+├── created_at
+├── reviewed_by
+├── reviewed_at
+├── version
+├── stock_id
+├── stock_version
+├── count_item_id
+├── quantity_delta
+├── reason_type
+└── reason
+
+StockAdjustmentHistory
+├── id
+├── stock_adjustment_id
+├── version
+├── previous_status
+├── new_status
+├── action
+├── reason
+├── actor
+└── occurred_at
+
+Phase 3.26 - Replenishment suggestions (V45, verification pending)
+
+ReplenishmentSuggestion
+├── id
+├── store_id
+├── warehouse_id
+├── sku_id
+├── reorder_level
+├── maximum_stock_level
+├── available_quantity
+├── incoming_quantity
+├── suggested_quantity
+├── status
+├── replenishment_request_id
+├── evaluated_at
+├── updated_at
+└── version
+
+Phase 3.27 - Order holds (V46, verification pending)
+
+StockReservation
+├── id
+├── order_id
+├── store_id
+├── idempotency_key
+├── request_hash
+├── status
+├── created_at
+├── expires_at
+├── confirmed_at
+├── released_at
+└── version
+
+StockReservationItem
+├── id
+├── reservation_id
+├── sku_id
+└── requested_quantity
+
+StockReservationAllocation
+├── id
+├── reservation_item_id
+├── stock_id
+└── quantity
+
+StockReservationHistory
+├── id
+├── reservation_id
+├── version
+├── action
+├── reason
+└── occurred_at
+
+Phase 3.27 - Reconciliation (V47, verification pending)
+
+ReconciliationRun
+├── id
+├── site_type
+├── site_id
+├── requested_by
+├── started_at
+├── completed_at
+├── status
+└── issue_count
+
+ReconciliationIssue
+├── id
+├── site_type
+├── site_id
+├── category
+├── resource_id
+├── severity
+├── status
+├── opened_at
+├── resolved_at
+├── resolved_by
+└── resolution
+
+ReconciliationHistory
+├── id
+├── issue_id
+├── run_id
+├── action
+├── expected_value
+├── actual_value
+├── actor
+├── reason
+└── occurred_at

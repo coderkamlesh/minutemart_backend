@@ -1,0 +1,33 @@
+info:
+  name: Set Default Delivery Address
+  type: http
+  seq: 6
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/customer/addresses/:addressId/default"
+  params:
+    - name: addressId
+      value: "{{addressId}}"
+      type: path
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Address is marked as default", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.isDefault).to.equal(true);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

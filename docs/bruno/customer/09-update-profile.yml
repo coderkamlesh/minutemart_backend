@@ -1,0 +1,38 @@
+info:
+  name: Update Customer Profile
+  type: http
+  seq: 9
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/customer/profile"
+  body:
+    type: json
+    data: |-
+      {
+        "firstName": "Aarav",
+        "lastName": "Sharma",
+        "dateOfBirth": "1998-05-14",
+        "profileImageUrl": "https://cdn.minutemart.in/avatars/aarav.png"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+        test("Response contains updated profile", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.firstName).to.equal("Aarav");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

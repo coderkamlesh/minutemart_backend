@@ -1,0 +1,5 @@
+# ADR 0009 — Store placement and capacity transactions
+
+Inventory locks the transfer before Store locks the active site and validates the keeper. Use the shipment's approved storage class and original inventory batch, even if the assortment later changes. A receipt may span bins and requests. Charge volume, advance accepted-line progress, post the balance, write TRANSFER_IN and append transfer history atomically. A placement ID, not its parent receipt, identifies the movement. Expired arrivals remain blocked. A matching receipt-scoped replay precedes version checking.
+
+Approved exception to module-local writes: physical placement and physical adjustment use the site owner's capacity API in the same database transaction. No remote call, shared repository, cross-schema join or cross-module FK. Roll back every line on failure. Serialize at the site root, then lock balances. This trades longer site locks for immediate physical consistency. Warehouse dispatch retains ADR 0008's independent cumulative release.

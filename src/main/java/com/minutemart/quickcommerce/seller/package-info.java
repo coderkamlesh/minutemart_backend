@@ -1,4 +1,4 @@
 @org.springframework.modulith.ApplicationModule(
-        allowedDependencies = {"identity :: events"}
+        allowedDependencies = {"catalog::api", "identity::api", "storage::api"}
 )
 package com.minutemart.quickcommerce.seller;

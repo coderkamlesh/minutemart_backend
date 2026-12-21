@@ -1,0 +1,57 @@
+info:
+  name: Create Delivery Address
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/customer/addresses"
+  body:
+    type: json
+    data: |-
+      {
+        "label": "HOME",
+        "customLabel": null,
+        "recipientName": "Aarav Sharma",
+        "recipientPhone": "9876543210",
+        "addressLine1": "Flat 402, Green Heights",
+        "addressLine2": "Sector 62",
+        "landmark": "Near Metro Station",
+        "city": "Noida",
+        "state": "Uttar Pradesh",
+        "postalCode": "201309",
+        "countryCode": "IN",
+        "latitude": 28.627981,
+        "longitude": 77.364857,
+        "deliveryInstructions": "Ring doorbell twice",
+        "isDefault": true
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const data = res.getBody()?.data;
+          if (data?.id) {
+            bru.setEnvVar("addressId", data.id);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+        test("Response contains created address id", function() {
+          const body = res.getBody();
+          expect(body.status).to.equal(true);
+          expect(body.data.id).to.be.a("string");
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

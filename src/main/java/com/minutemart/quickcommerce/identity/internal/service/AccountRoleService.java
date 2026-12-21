@@ -20,13 +20,4 @@ class AccountRoleService {
                 .map(AccountRole::getRole)
                 .toList();
     }
-
-    List<RoleName> findOrAssignCustomerRole(UUID accountId) {
-        List<RoleName> roles = findRoles(accountId);
-        if (roles.isEmpty()) {
-            accountRoleRepository.save(new AccountRole(accountId, RoleName.CUSTOMER));
-            return List.of(RoleName.CUSTOMER);
-        }
-        return roles;
-    }
 }

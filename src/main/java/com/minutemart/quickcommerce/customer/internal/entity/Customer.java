@@ -1,6 +1,7 @@
 package com.minutemart.quickcommerce.customer.internal.entity;
 
 import com.minutemart.quickcommerce.customer.internal.enums.CustomerStatus;
+import com.minutemart.quickcommerce.shared.media.ExternalMediaUrl;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -40,6 +41,9 @@ public class Customer {
     @Column(name = "profile_image_url", length = 512)
     private String profileImageUrl;
 
+    @Column(name = "profile_image_attachment_id")
+    private UUID profileImageAttachmentId;
+
     @Column(name = "date_of_birth", nullable = false)
     private LocalDate dateOfBirth;
 
@@ -70,6 +74,40 @@ public class Customer {
         this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
     }
 
+    public void updateProfile(
+            String firstName,
+            String lastName,
+            LocalDate dateOfBirth,
+            String profileImageUrl,
+            Instant now) {
+        this.firstName = normalizeRequiredName(firstName);
+        this.lastName = normalizeOptionalName(lastName);
+        this.dateOfBirth = Objects.requireNonNull(dateOfBirth, "Date of birth is required.");
+        if (!ExternalMediaUrl.isCurrent(profileImageUrl, getProfileImageUrl(), profileImageAttachmentId != null)) {
+            ExternalMediaUrl.validateReplacement(profileImageUrl, getProfileImageUrl());
+            this.profileImageUrl = normalizeOptionalUrl(profileImageUrl);
+            this.profileImageAttachmentId = null;
+        }
+        this.updatedAt = Objects.requireNonNull(now, "Timestamp is required.");
+    }
+
+    public String getProfileImageUrl() {
+        return profileImageAttachmentId == null ? profileImageUrl
+                : "/api/v1/customer/profile/_managed-media/" + profileImageAttachmentId;
+    }
+
+    public void attachProfileImage(UUID attachmentId, Instant now) {
+        this.profileImageAttachmentId = Objects.requireNonNull(attachmentId);
+        this.profileImageUrl = null;
+        this.updatedAt = now;
+    }
+
+    public void clearProfileImage(Instant now) {
+        this.profileImageAttachmentId = null;
+        this.profileImageUrl = null;
+        this.updatedAt = now;
+    }
+
     private static String normalizeRequiredName(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("First name is required.");
@@ -78,6 +116,13 @@ public class Customer {
     }
 
     private static String normalizeOptionalName(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static String normalizeOptionalUrl(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }

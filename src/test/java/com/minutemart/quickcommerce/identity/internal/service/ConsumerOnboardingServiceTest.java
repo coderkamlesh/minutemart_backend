@@ -52,10 +52,8 @@ class ConsumerOnboardingServiceTest {
         sessionIssuanceService = mock(SessionIssuanceService.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         service = new ConsumerOnboardingService(
-                registrationTokenRepository,
-                accountRepository,
+                new RegistrationCredentials(registrationTokenRepository, accountRepository, tokenCryptoService),
                 accountRoleRepository,
-                tokenCryptoService,
                 sessionIssuanceService,
                 eventPublisher);
     }

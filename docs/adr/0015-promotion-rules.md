@@ -1,0 +1,7 @@
+# ADR 0015 — Automatic store/SKU promotions
+
+Promotion owns automatic per-line offers in `promotion.promotion`, each scoped to one `(store_id, sku_id)` pair with a `[effective_from, effective_until)` window and `ENABLED`/`DISABLED` status. Rules are `FLAT` (INR off per pack) or `PERCENTAGE` (0 < value <= 100 with an optional per-line `maxDiscount` cap); codes, quotas and stacking are deferred. A discount applies only to lines supplied with INR base prices; unsupported currencies and invalid lines are rejected.
+
+Evaluation takes caller-supplied base amounts and the pricing instant through `PromotionApi.evaluate(storeId, lines, asOf)`, is read-only, and returns the single highest-saving offer per line. Ties break on the lowest promotion UUID. Discounts are computed once per line: FLAT is `min(value * quantity, base)`, PERCENTAGE is `min(round_HALF_UP(base * value / 100, 2), maxDiscount, base)`; net is never negative and zero-payable is allowed. Offers whose rounded discount is zero are not applied.
+
+Admin writes are single module transactions. `end` sets or shortens the interval once and `disable` is terminal; both lock the promotion row, check the optimistic version and append a sequenced snapshot to `promotion.promotion_history` (`SCHEDULED`, `ENDED`, `DISABLED`). No events or cross-module writes are introduced. Store and SKU existence is validated through `store::api` and `catalog::api`; promotion has no dependency on pricing.

@@ -44,6 +44,12 @@
 - Preserve deployed migrations, keep `spring.jpa.hibernate.ddl-auto: validate` enabled (never disable validation in shared `application.yaml`), and update `CHECK` constraints via a new migration whenever persisted enum values change.
 - Enforce database constraints and concurrency invariants using explicit constraint/index names (`pk_`, `fk_`, `uq_`, `chk_`, `idx_`), intra-module FKs only, `UUID`, `BigDecimal`, explicit currency/units, and `TIMESTAMP WITH TIME ZONE` for `Instant`.
 
+## Persistence and Reporting
+
+- Use JPA for routine CRUD, entity lifecycle and simple queries. Use Spring's `NamedParameterJdbcTemplate` with named SQL parameters for complex reports, dashboard queries, aggregations and complex joins. Apply this rule to the query, not to every operation in its module.
+- Do not introduce `JdbcClient`. Migrate existing `JdbcClient` usage, including writes and test fixtures, to `NamedParameterJdbcTemplate`. Preserve transaction boundaries, locking, row counts, result cardinality, null handling and ordering. Bind values by name; allowlist any dynamic SQL identifiers.
+- Keep SQL in the owning module's internal repositories or query components. Map reporting results to immutable DTOs. Enforce authorization and resource scope. This policy does not permit cross-module SQL joins or direct reads of another module's tables. Prefer owner APIs or approved event-driven projections; reporting exceptions require an ADR.
+
 ## Transactions and Events
 - Default to module-local use-case transactions; cross-module atomic writes require approval and an ADR.
 - Prefer eventual consistency and explicit compensation for cross-module workflows; never hold database transactions open during remote calls.
@@ -63,6 +69,10 @@
 - Verify authorization and resource ownership; protect credentials and sensitive data.
 - Inspect existing code and dependency versions before changes; verify version-sensitive APIs against official documentation.
 - Keep changes focused, record significant architecture decisions in ADRs and report actual test results or unexecuted checks.
+
+## External Documentation
+- Resolve Spring documentation through Grounded Docs using the indexed versions: `spring-boot` 4.0.10 (project runs 4.0.8, same minor), `spring-framework` 7.0, `spring-data-jpa` 4.0, `spring-modulith` 2.0.8, `spring-security` 7.0.
+- Never abort a lookup because the exact patch version is missing; use the nearest indexed version and state the mismatch.
 
 ## References
 - [Simon Brown](https://simonbrown.je/modular-monolith/) · [Kamil Grzybek](https://github.com/kgrzybek/modular-monolith-with-ddd) · [Spring Modulith](https://docs.spring.io/spring-modulith/reference/)

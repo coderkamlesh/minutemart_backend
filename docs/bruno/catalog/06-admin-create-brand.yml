@@ -1,0 +1,41 @@
+info:
+  name: Admin Create Brand
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/catalog/brands"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Amul",
+        "slug": "amul",
+        "logoUrl": "https://cdn.minutemart.in/brands/amul.png",
+        "status": "ACTIVE"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const id = res.getBody()?.data?.id;
+          if (id) {
+            bru.setEnvVar("brandId", id);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -56,7 +56,7 @@ public class CustomerRegistrationService {
     private Customer saveOrUpdateInLocalTransaction(
             UUID accountId, String firstName, String lastName, LocalDate dateOfBirth) {
         Instant now = Instant.now();
-        return transactionTemplate.execute(status -> customerRepository.findByAccountId(accountId)
+        return transactionTemplate.execute(status -> customerRepository.findByAccountIdForUpdate(accountId)
                 .map(existing -> {
                     existing.updateRegistrationDetails(firstName, lastName, dateOfBirth, now);
                     return customerRepository.saveAndFlush(existing);

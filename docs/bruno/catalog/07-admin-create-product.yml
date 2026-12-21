@@ -1,0 +1,47 @@
+info:
+  name: Admin Create Product
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/catalog/products"
+  body:
+    type: json
+    data: |-
+      {
+        "categoryId": "{{categoryId}}",
+        "brandId": "{{brandId}}",
+        "name": "Amul Taaza Toned Milk",
+        "slug": "amul-taaza-toned-milk",
+        "description": "Fresh pasteurized toned milk",
+        "productType": "FRESH",
+        "manufacturer": "Gujarat Cooperative Milk Marketing Federation",
+        "countryOfOrigin": "IN",
+        "taxCategoryId": null,
+        "status": "ACTIVE"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const id = res.getBody()?.data?.id;
+          if (id) {
+            bru.setEnvVar("productId", id);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

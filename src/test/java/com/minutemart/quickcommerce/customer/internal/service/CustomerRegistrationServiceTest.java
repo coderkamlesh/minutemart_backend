@@ -49,7 +49,7 @@ class CustomerRegistrationServiceTest {
 
         when(consumerOnboardingApi.validateRegistrationToken("raw-reg-token"))
                 .thenReturn(new PendingRegistrationInfo(accountId, "+919876543210"));
-        when(customerRepository.findByAccountId(accountId)).thenReturn(Optional.empty());
+        when(customerRepository.findByAccountIdForUpdate(accountId)).thenReturn(Optional.empty());
         when(customerRepository.saveAndFlush(any(Customer.class))).thenAnswer(inv -> {
             Customer saved = inv.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", customerId);
@@ -81,7 +81,7 @@ class CustomerRegistrationServiceTest {
 
         when(consumerOnboardingApi.validateRegistrationToken("raw-reg-token"))
                 .thenReturn(new PendingRegistrationInfo(accountId, "+919876543210"));
-        when(customerRepository.findByAccountId(accountId)).thenReturn(Optional.of(existing));
+        when(customerRepository.findByAccountIdForUpdate(accountId)).thenReturn(Optional.of(existing));
         when(customerRepository.saveAndFlush(existing)).thenReturn(existing);
         when(consumerOnboardingApi.finalizeConsumerRegistration("raw-reg-token", "web", "127.0.0.1"))
                 .thenReturn(issued);

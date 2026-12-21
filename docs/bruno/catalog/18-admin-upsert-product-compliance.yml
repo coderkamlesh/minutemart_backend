@@ -1,0 +1,43 @@
+info:
+  name: Admin Upsert Product Compliance
+  type: http
+  seq: 18
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/catalog/products/:productId/compliance"
+  params:
+    - name: productId
+      value: "{{productId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "licenseNumber": "10012021000071",
+        "ingredients": "Pasteurized Toned Milk",
+        "allergens": "Contains Milk",
+        "nutritionalInformation": {
+          "energy": "58 kcal",
+          "protein": "3.0 g",
+          "fat": "3.0 g"
+        },
+        "storageInstructions": "Keep refrigerated at 4C or below",
+        "warnings": "Consume within 2 days of opening"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -60,13 +60,20 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/actuator/health",
                                 "/actuator/health/liveness",
-                                "/actuator/health/readiness").permitAll()
+                                "/actuator/health/readiness",
+                                "/api/v1/catalog/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/identity/auth/otp/request",
                                 "/api/v1/identity/auth/otp/verify",
                                 "/api/v1/identity/auth/refresh",
                                 "/api/v1/identity/auth/logout",
+                                "/api/v1/seller/registration/session",
                                 "/api/v1/customer/registration/complete").permitAll()
+                        .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/v1/admin/catalog/**", "/api/v1/admin/sellers/**",
+                                "/api/v1/admin/warehouses/**", "/api/v1/admin/stores/**",
+                                "/api/v1/admin/pricing/**", "/api/v1/admin/promotions/**",
+                                "/api/v1/admin/serviceability/**").hasRole("ADMIN")
                         .anyRequest().authenticated());
 
         return http.build();

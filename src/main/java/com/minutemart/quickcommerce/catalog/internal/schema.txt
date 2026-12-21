@@ -37,6 +37,9 @@ ProductSku
 ├── unit_of_measure
 ├── net_weight
 ├── gross_weight
+├── pack_length_cm
+├── pack_width_cm
+├── pack_height_cm
 ├── shelf_life_days
 ├── storage_type
 ├── is_perishable

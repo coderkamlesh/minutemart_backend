@@ -16,6 +16,24 @@ variables:
     value: aff77073-2235-422a-88af-09a9d95f8325
   - name: customerId
     value: 84183777-1aa1-40a4-bcf2-2c2aeafeb8af
+  - name: addressId
+    value: 9b41d0f2-7d3e-4b65-a1c8-2f5a98b7c123
+  - name: categoryId
+    value: 4c2c0e60-2d1b-4c5a-9b81-1e72c9f10a11
+  - name: brandId
+    value: 8e19d1a0-5f44-4a93-9c12-9b1f02a3d4e5
+  - name: productId
+    value: b1a7e2c0-7f63-4119-8a32-4410e1b9a220
+  - name: skuId
+    value: e7f5a9d0-1b22-4c88-b671-5a9981c2e331
+  - name: skuImageId
+    value: f21a3b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b
+  - name: barcodeId
+    value: 11111111-2222-3333-4444-555555555555
+  - name: barcode
+    value: "8901262010012"
+  - name: attributeId
+    value: 2a91c4e0-3d8b-4f12-9e54-6b7c8d9e0f11
   - secret: true
     name: accessToken
   - secret: true

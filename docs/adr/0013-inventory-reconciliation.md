@@ -1,0 +1,5 @@
+# ADR 0013 — Inventory inspection and recovery
+
+At 03:00 Asia/Kolkata scan site IDs in pages of 100, one transaction per site, including sites without a balance. Managers may also trigger scoped runs. Compare ledger, held packs, expired availability, dispatch and receipt counters, shortage reopenings, store placement and adjustment references, and occupancy. Compare warehouse placement and Store approval facts through owner APIs only. Include pending handovers and unapplied dispatch volume when comparing physical space.
+
+Allow five minutes for delivery. Request immutable replay only for missing handovers and missing approved lines. Existing listeners retain deduplication and retry responsibility. Record expected/actual values on every observation; one open issue per site, category and resource. A recheck may retry delivery. Resolution requires a fresh clean check and manager reason. Do not rewrite balances or release capacity to hide a discrepancy. A failed site transaction rolls back and is logged for retry.
