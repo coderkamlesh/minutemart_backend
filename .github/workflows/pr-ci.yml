@@ -3,7 +3,8 @@ name: PR Verification
 on:
   pull_request:
     branches:
-      - main
+      - master
+      - prod
       - develop
 
 concurrency:
