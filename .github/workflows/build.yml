@@ -63,6 +63,7 @@ jobs:
           password: ${{ secrets.OCIR_AUTH_TOKEN }}
 
       - name: Build and Push ARM64 Image
+        id: build_push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -73,6 +74,15 @@ jobs:
             ${{ env.OCIR_REGISTRY }}/${{ secrets.OCIR_NAMESPACE }}/${{ env.OCIR_REPOSITORY }}:develop
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Record Release Image Digest
+        run: |
+          {
+            echo "### Published Release Artifact"
+            echo "- **Commit SHA Tag:** \`${{ github.sha }}\`"
+            echo "- **Immutable Digest:** \`${{ steps.build_push.outputs.digest }}\`"
+            echo "- **Rollback Runbook:** \`docs/runbooks/rollback.md\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-mock:
     needs: build-and-push
@@ -85,4 +95,17 @@ jobs:
           host: ${{ secrets.OCI_VM_HOST }}
           username: ${{ secrets.OCI_VM_USER }}
           key: ${{ secrets.OCI_VM_SSH_KEY }}
-          script: "deploy"
+          script: |
+            set -e
+            deploy
+            echo "Waiting for readiness probe on http://127.0.0.1:8081/actuator/health/readiness ..."
+            for i in $(seq 1 18); do
+              if curl -fsS http://127.0.0.1:8081/actuator/health/readiness | grep -q '"status":"UP"'; then
+                echo "Deployment healthy on attempt $i."
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "Readiness probe failed after 90s. Recent container logs:"
+            docker logs --tail 50 minutemart-backend-mock || true
+            exit 1
