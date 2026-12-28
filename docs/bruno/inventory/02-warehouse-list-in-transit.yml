@@ -1,0 +1,34 @@
+info:
+  name: Warehouse List In-Transit Transfers
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/warehouses/:warehouseId/stock-transfers/in-transit"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: page
+      value: "0"
+      type: query
+    - name: size
+      value: "20"
+      type: query
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

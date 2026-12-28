@@ -1,0 +1,48 @@
+info:
+  name: Admin Create Store Bin
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/stores/:storeId/zones/:zoneId/bins"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: zoneId
+      value: "{{storeZoneId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "binCode": "BIN-A-01",
+        "details": {
+          "capacityM3": 12.5
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("storeBinId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

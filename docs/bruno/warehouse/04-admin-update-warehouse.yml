@@ -1,0 +1,44 @@
+info:
+  name: Admin Update Warehouse
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/warehouses/:id"
+  params:
+    - name: id
+      value: "{{warehouseId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Bengaluru Central Mother Warehouse",
+        "address": "Peenya Industrial Area Phase 2",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "postalCode": "560058",
+        "latitude": 13.0285,
+        "longitude": 77.5197,
+        "storageCapacityM3": 16000
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

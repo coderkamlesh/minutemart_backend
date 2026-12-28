@@ -1,0 +1,48 @@
+info:
+  name: Admin Create Seller Listing
+  type: http
+  seq: 61
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/listings"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "skuId": "{{skuId}}",
+        "terms": {
+          "sellerSkuCode": "FFD-AMUL-500ML",
+          "proposedSupplyPrice": 22.5,
+          "minimumOrderQuantity": 50,
+          "leadTimeDays": 1
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("sellerListingId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

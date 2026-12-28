@@ -1,0 +1,43 @@
+info:
+  name: Admin Update Warehouse Bin
+  type: http
+  seq: 16
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/warehouses/:warehouseId/zones/:zoneId/bins/:id"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: zoneId
+      value: "{{warehouseZoneId}}"
+      type: path
+    - name: id
+      value: "{{warehouseBinId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "capacityM3": 120
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

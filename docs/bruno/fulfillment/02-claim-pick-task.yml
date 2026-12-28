@@ -1,0 +1,31 @@
+info:
+  name: Claim Pick Task
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/pick-tasks/:taskId/claim"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: taskId
+      value: "{{pickTaskId}}"
+      type: path
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200 or 202", function() {
+          expect([200,202]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

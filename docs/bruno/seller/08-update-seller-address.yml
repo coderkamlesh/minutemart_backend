@@ -1,0 +1,43 @@
+info:
+  name: Update Seller Address
+  type: http
+  seq: 8
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/seller/addresses/:addressId"
+  params:
+    - name: addressId
+      value: "{{sellerAddressId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "version": 0,
+        "address": {
+          "addressType": "REGISTERED",
+          "addressLine1": "Plot 42, Peenya Industrial Estate",
+          "addressLine2": "Phase 2",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "postalCode": "560058",
+          "countryCode": "IN"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

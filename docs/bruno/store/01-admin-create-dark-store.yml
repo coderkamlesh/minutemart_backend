@@ -1,0 +1,49 @@
+info:
+  name: Admin Create Dark Store
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/stores"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "BLR-KRM-01",
+        "details": {
+          "replenishmentWarehouseId": "{{warehouseId}}",
+          "name": "Koramangala Dark Store 01",
+          "address": "80 Feet Road, Koramangala 4th Block",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "postalCode": "560034",
+          "latitude": 12.9352,
+          "longitude": 77.6245,
+          "storageCapacityM3": 450.5
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("storeId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

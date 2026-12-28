@@ -1,0 +1,43 @@
+info:
+  name: Admin Update SKU
+  type: http
+  seq: 22
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/catalog/skus/:skuId"
+  params:
+    - name: skuId
+      value: "{{skuId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "skuCode": "AMUL-TAAZA-500ML",
+        "name": "Amul Taaza Toned Milk 500 ml Pouch",
+        "packQuantity": 500,
+        "unitOfMeasure": "ML",
+        "netWeight": 500,
+        "grossWeight": 510,
+        "shelfLifeDays": 2,
+        "storageType": "CHILLED",
+        "perishable": true,
+        "status": "ACTIVE"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

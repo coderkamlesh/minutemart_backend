@@ -1,0 +1,31 @@
+info:
+  name: Delete Seller Bank Account
+  type: http
+  seq: 14
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/seller/bank-account"
+  params:
+    - name: bankAccountId
+      value: "{{sellerBankAccountId}}"
+      type: query
+    - name: version
+      value: "0"
+      type: query
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

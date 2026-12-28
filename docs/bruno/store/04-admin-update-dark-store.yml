@@ -1,0 +1,45 @@
+info:
+  name: Admin Update Dark Store
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/stores/:id"
+  params:
+    - name: id
+      value: "{{storeId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "replenishmentWarehouseId": "{{warehouseId}}",
+        "name": "Koramangala Dark Store 01",
+        "address": "80 Feet Road, Koramangala 4th Block",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "postalCode": "560034",
+        "latitude": 12.9352,
+        "longitude": 77.6245,
+        "storageCapacityM3": 500
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

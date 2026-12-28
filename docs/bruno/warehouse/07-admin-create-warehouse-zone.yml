@@ -1,0 +1,46 @@
+info:
+  name: Admin Create Warehouse Zone
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/warehouses/:warehouseId/zones"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "code": "WH-CHILLED-01",
+        "details": {
+          "name": "Cold Storage Zone 1",
+          "storageType": "CHILLED"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("warehouseZoneId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

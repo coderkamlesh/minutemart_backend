@@ -1,0 +1,37 @@
+info:
+  name: Admin Reject Seller Document
+  type: http
+  seq: 52
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/documents/:documentId/reject"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+    - name: documentId
+      value: "{{sellerDocumentId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Document scan is unreadable"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

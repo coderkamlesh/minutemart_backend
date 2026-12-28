@@ -1,0 +1,47 @@
+info:
+  name: Warehouse Review Replenishment Request
+  type: http
+  seq: 47
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/warehouses/:warehouseId/replenishment-requests/:id/review"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: id
+      value: "{{replenishmentRequestId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "reviewReason": "Approved based on available stock",
+        "lines": [
+          {
+            "requestItemId": "{{replenishmentRequestItemId}}",
+            "approvedQuantity": 50,
+            "decisionReason": "Full quantity approved"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,46 @@
+info:
+  name: Create Stock Count
+  type: http
+  seq: 23
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/:scope/:site/stock-counts"
+  params:
+    - name: scope
+      value: stores
+      type: path
+    - name: site
+      value: "{{storeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "count-001",
+        "binId": "{{storeBinId}}"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.header?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("stockCountId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

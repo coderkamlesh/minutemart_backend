@@ -1,0 +1,45 @@
+info:
+  name: Inspect Returned Package
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/packages/:packageId/return-inspection"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: packageId
+      value: "{{packageId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "operationId": "11111111-1111-4111-8111-111111111105",
+        "lines": [
+          {
+            "packageItemId": "{{packageItemId}}",
+            "outcome": "SALEABLE",
+            "quantity": 2,
+            "binId": "{{storeBinId}}"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,37 @@
+info:
+  name: Admin Upload Category Image
+  type: http
+  seq: 24
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/catalog/categories/:categoryId/image"
+  params:
+    - name: categoryId
+      value: "{{categoryId}}"
+      type: path
+    - name: idempotencyKey
+      value: cat-img-001
+      type: query
+  body:
+    type: multipartForm
+    data:
+      - name: file
+        value: ./sample-category.png
+        type: file
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,45 @@
+info:
+  name: Admin Schedule Promotion
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/promotions"
+  body:
+    type: json
+    data: |-
+      {
+        "storeId": "{{storeId}}",
+        "skuId": "{{skuId}}",
+        "name": "Morning Dairy Offer",
+        "discountType": "PERCENTAGE",
+        "discountValue": 10,
+        "maxDiscount": 50,
+        "effectiveFrom": "2026-12-29T00:00:00Z",
+        "effectiveUntil": "2027-01-15T23:59:59Z"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("promotionId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

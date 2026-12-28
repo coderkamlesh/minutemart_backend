@@ -1,0 +1,42 @@
+info:
+  name: Admin List Store Staff
+  type: http
+  seq: 20
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/admin/stores/:storeId/staff"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: status
+      value: ACTIVE
+      type: query
+      disabled: true
+    - name: designation
+      value: MANAGER
+      type: query
+      disabled: true
+    - name: page
+      value: "0"
+      type: query
+    - name: size
+      value: "20"
+      type: query
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

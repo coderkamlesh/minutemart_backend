@@ -1,0 +1,42 @@
+info:
+  name: Start Registration Session
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/seller/registration/session"
+  body:
+    type: json
+    data: |-
+      {
+        "registrationToken": "{{registrationToken}}",
+        "deviceId": "{{deviceId}}"
+      }
+  auth: none
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const data = res.getBody()?.data;
+          if (data?.accessToken) {
+            bru.setEnvVar("accessToken", data.accessToken);
+          }
+          if (data?.accountId) {
+            bru.setEnvVar("accountId", data.accountId);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

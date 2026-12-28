@@ -1,0 +1,46 @@
+info:
+  name: Admin Create Seller Agreement
+  type: http
+  seq: 53
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/agreements"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "paymentCycleDays": 15,
+        "paymentDueBasis": "GOODS_ACCEPTANCE",
+        "ownershipTransferPoint": "GOODS_ACCEPTANCE",
+        "effectiveFrom": "2026-12-29",
+        "effectiveUntil": "2027-12-29"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("sellerAgreementId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

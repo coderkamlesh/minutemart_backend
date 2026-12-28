@@ -1,0 +1,45 @@
+info:
+  name: Admin Set Schedule Exception
+  type: http
+  seq: 27
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/stores/:storeId/operating-hours/exceptions/:date"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: date
+      value: 2027-01-26
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "window": {
+          "mode": "CLOSED",
+          "opensAt": null,
+          "closesAt": null
+        },
+        "reason": "Republic Day holiday"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

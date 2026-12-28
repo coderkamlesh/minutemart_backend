@@ -1,0 +1,34 @@
+info:
+  name: Recheck Reconciliation Issue
+  type: http
+  seq: 38
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/:scope/:site/inventory-reconciliation-issues/:id/recheck"
+  params:
+    - name: scope
+      value: stores
+      type: path
+    - name: site
+      value: "{{storeId}}"
+      type: path
+    - name: id
+      value: "{{reconciliationIssueId}}"
+      type: path
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

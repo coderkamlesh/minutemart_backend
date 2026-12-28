@@ -1,0 +1,41 @@
+info:
+  name: Create Seller Bank Account
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/seller/bank-account"
+  body:
+    type: json
+    data: |-
+      {
+        "beneficiaryName": "FreshFarm Dairy Distributors Pvt Ltd",
+        "accountNumber": "123456789012",
+        "accountType": "CURRENT",
+        "ifscCode": "HDFC0001234"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("sellerBankAccountId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

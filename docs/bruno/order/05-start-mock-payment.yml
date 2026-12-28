@@ -1,0 +1,42 @@
+info:
+  name: Start Mock Payment
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/customer/orders/:orderId/payments"
+  params:
+    - name: orderId
+      value: "{{orderId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "operationKey": "pay-op-001"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.attemptId;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("paymentAttemptId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

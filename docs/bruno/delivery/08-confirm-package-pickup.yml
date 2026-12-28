@@ -1,0 +1,40 @@
+info:
+  name: Confirm Package Pickup
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/packages/:packageId/pickup"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: packageId
+      value: "{{packageId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "transferId": "22222222-2222-4222-8222-222222222202",
+        "assignmentId": "{{assignmentId}}",
+        "proof": "{{pickupProof}}",
+        "packageCode": "PKG-BLR-0001"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

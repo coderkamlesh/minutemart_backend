@@ -1,0 +1,36 @@
+info:
+  name: Admin Reject Seller Bank Account
+  type: http
+  seq: 48
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/bank-account/reject"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "bankAccountId": "{{sellerBankAccountId}}",
+        "version": 0,
+        "reason": "Cancelled cheque beneficiary name mismatch"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,7 @@
+info:
+  name: Serviceability
+  type: folder
+  seq: 9
+
+request:
+  auth: inherit

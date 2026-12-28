@@ -1,0 +1,40 @@
+info:
+  name: Admin Terminate Seller Agreement
+  type: http
+  seq: 60
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/agreements/:id/terminate"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+    - name: id
+      value: "{{sellerAgreementId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Superseded by renewed annual contract"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

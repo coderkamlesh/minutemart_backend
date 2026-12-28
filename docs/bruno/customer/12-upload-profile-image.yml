@@ -1,0 +1,34 @@
+info:
+  name: Upload Profile Image
+  type: http
+  seq: 12
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/customer/profile/image"
+  params:
+    - name: idempotencyKey
+      value: profile-img-001
+      type: query
+  body:
+    type: multipartForm
+    data:
+      - name: file
+        value: ./sample-avatar.png
+        type: file
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

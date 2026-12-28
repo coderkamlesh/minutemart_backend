@@ -1,0 +1,47 @@
+info:
+  name: Assign Package to Delivery Partner
+  type: http
+  seq: 4
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/stores/:storeId/packages/:packageId/assignment"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: packageId
+      value: "{{packageId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "partnerId": "{{deliveryPartnerAccountId}}",
+        "operationId": "22222222-2222-4222-8222-222222222201",
+        "expectedVersion": 0
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.assignmentId;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("assignmentId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

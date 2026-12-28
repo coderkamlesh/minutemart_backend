@@ -1,0 +1,38 @@
+info:
+  name: Add Store Assortment
+  type: http
+  seq: 29
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/assortment"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "skuId": "{{skuId}}",
+        "levels": {
+          "reorderLevel": 20,
+          "maximumStockLevel": 100
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

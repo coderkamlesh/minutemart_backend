@@ -1,0 +1,34 @@
+info:
+  name: Partner Retry Delivery
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/delivery/me/assignments/:assignmentId/retry"
+  params:
+    - name: assignmentId
+      value: "{{assignmentId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "operationId": "22222222-2222-4222-8222-222222222205"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

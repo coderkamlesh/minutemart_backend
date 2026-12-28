@@ -1,0 +1,53 @@
+info:
+  name: Admin Issue Purchase Order
+  type: http
+  seq: 25
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/warehouses/:warehouseId/purchase-orders"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "po-001",
+        "sellerId": "{{sellerId}}",
+        "expectedDeliveryAt": "2026-12-30T10:00:00Z",
+        "lines": [
+          {
+            "listingId": "{{sellerListingId}}",
+            "skuId": "{{skuId}}",
+            "listingVersion": 0,
+            "orderedQuantity": 200,
+            "expectedUnitPrice": 22.5
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("purchaseOrderId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

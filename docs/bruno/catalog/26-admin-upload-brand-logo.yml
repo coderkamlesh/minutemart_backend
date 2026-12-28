@@ -1,0 +1,37 @@
+info:
+  name: Admin Upload Brand Logo
+  type: http
+  seq: 26
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/catalog/brands/:brandId/logo"
+  params:
+    - name: brandId
+      value: "{{brandId}}"
+      type: path
+    - name: idempotencyKey
+      value: brand-logo-001
+      type: query
+  body:
+    type: multipartForm
+    data:
+      - name: file
+        value: ./sample-brand-logo.png
+        type: file
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

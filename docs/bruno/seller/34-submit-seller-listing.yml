@@ -1,0 +1,31 @@
+info:
+  name: Submit Seller Listing
+  type: http
+  seq: 34
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/seller/listings/:id/submit"
+  params:
+    - name: id
+      value: "{{sellerListingId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

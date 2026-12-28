@@ -1,0 +1,34 @@
+info:
+  name: Get Stock Adjustment
+  type: http
+  seq: 31
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/:scope/:site/stock-adjustments/:id"
+  params:
+    - name: scope
+      value: stores
+      type: path
+    - name: site
+      value: "{{storeId}}"
+      type: path
+    - name: id
+      value: "{{stockAdjustmentId}}"
+      type: path
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

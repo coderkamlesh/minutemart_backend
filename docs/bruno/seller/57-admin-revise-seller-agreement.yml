@@ -1,0 +1,44 @@
+info:
+  name: Admin Revise Seller Agreement
+  type: http
+  seq: 57
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/agreements/:id"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+    - name: id
+      value: "{{sellerAgreementId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "paymentCycleDays": 10,
+        "paymentDueBasis": "GOODS_ACCEPTANCE",
+        "ownershipTransferPoint": "GOODS_ACCEPTANCE",
+        "effectiveFrom": "2026-12-29",
+        "effectiveUntil": "2027-12-29"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

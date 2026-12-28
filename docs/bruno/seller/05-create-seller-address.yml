@@ -1,0 +1,44 @@
+info:
+  name: Create Seller Address
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/seller/addresses"
+  body:
+    type: json
+    data: |-
+      {
+        "addressType": "REGISTERED",
+        "addressLine1": "Plot 42, Peenya Industrial Estate",
+        "addressLine2": "Phase 1",
+        "city": "Bengaluru",
+        "state": "Karnataka",
+        "postalCode": "560058",
+        "countryCode": "IN"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("sellerAddressId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

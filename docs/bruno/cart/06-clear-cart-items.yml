@@ -1,0 +1,39 @@
+info:
+  name: Clear Cart Items
+  type: http
+  seq: 6
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/api/v1/customer/cart/items"
+  params:
+    - name: expectedRevision
+      value: "{{cartRevision}}"
+      type: query
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const data = res.getBody()?.data;
+          if (data?.id) {
+            bru.setEnvVar("cartId", data.id);
+          }
+          if (data?.revision !== undefined && data?.revision !== null) {
+            bru.setEnvVar("cartRevision", String(data.revision));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

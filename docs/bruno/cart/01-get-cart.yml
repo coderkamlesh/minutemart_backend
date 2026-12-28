@@ -1,0 +1,35 @@
+info:
+  name: Get Cart
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/customer/cart"
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const data = res.getBody()?.data;
+          if (data?.id) {
+            bru.setEnvVar("cartId", data.id);
+          }
+          if (data?.revision !== undefined && data?.revision !== null) {
+            bru.setEnvVar("cartRevision", String(data.revision));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

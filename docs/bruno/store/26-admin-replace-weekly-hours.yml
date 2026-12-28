@@ -1,0 +1,94 @@
+info:
+  name: Admin Replace Weekly Hours
+  type: http
+  seq: 26
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/stores/:storeId/operating-hours"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "days": [
+          {
+            "dayOfWeek": "MONDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "06:00:00",
+              "closesAt": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": "TUESDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "06:00:00",
+              "closesAt": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": "WEDNESDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "06:00:00",
+              "closesAt": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": "THURSDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "06:00:00",
+              "closesAt": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": "FRIDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "06:00:00",
+              "closesAt": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": "SATURDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "06:00:00",
+              "closesAt": "23:00:00"
+            }
+          },
+          {
+            "dayOfWeek": "SUNDAY",
+            "window": {
+              "mode": "OPEN",
+              "opensAt": "07:00:00",
+              "closesAt": "22:00:00"
+            }
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

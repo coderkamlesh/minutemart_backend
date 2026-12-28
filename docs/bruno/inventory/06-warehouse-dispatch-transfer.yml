@@ -1,0 +1,51 @@
+info:
+  name: Warehouse Dispatch Transfer
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/warehouses/:warehouseId/stock-transfers/:id/dispatches"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: id
+      value: "{{transferId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "dispatch-001",
+        "allocationIds": [
+          "{{allocationId}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("dispatchId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

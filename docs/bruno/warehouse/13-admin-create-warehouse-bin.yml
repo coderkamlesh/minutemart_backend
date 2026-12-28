@@ -1,0 +1,48 @@
+info:
+  name: Admin Create Warehouse Bin
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/warehouses/:warehouseId/zones/:zoneId/bins"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: zoneId
+      value: "{{warehouseZoneId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "binCode": "WBIN-01",
+        "details": {
+          "capacityM3": 100
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("warehouseBinId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

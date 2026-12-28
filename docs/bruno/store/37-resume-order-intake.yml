@@ -1,0 +1,37 @@
+info:
+  name: Resume Order Intake
+  type: http
+  seq: 37
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/stores/:storeId/order-intake/resume"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Power restored"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

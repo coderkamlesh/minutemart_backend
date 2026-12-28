@@ -1,0 +1,46 @@
+info:
+  name: Pack Shipment Package
+  type: http
+  seq: 7
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/pick-tasks/:taskId/pack"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: taskId
+      value: "{{pickTaskId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "operationId": "11111111-1111-4111-8111-111111111104",
+        "packageCode": "PKG-BLR-0001"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.packageId;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("packageId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

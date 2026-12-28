@@ -1,0 +1,46 @@
+info:
+  name: Upload Seller Document
+  type: http
+  seq: 15
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/seller/documents/:documentType"
+  params:
+    - name: documentType
+      value: PAN_CARD
+      type: path
+  body:
+    type: multipartForm
+    data:
+      - name: metadata
+        value: "{\"idempotencyKey\":\"seller-doc-001\",\"documentNumber\":\"ABCDE1234F\",\"expiresAt\":null}"
+        type: text
+        contentType: application/json
+      - name: file
+        value: ./sample-pan.pdf
+        type: file
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("sellerDocumentId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

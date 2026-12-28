@@ -1,0 +1,51 @@
+info:
+  name: Create Replenishment Request
+  type: http
+  seq: 38
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/replenishment-requests"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "repl-req-001",
+        "draft": {
+          "priority": "NORMAL",
+          "lines": [
+            {
+              "skuId": "{{skuId}}",
+              "requestedQuantity": 50
+            }
+          ]
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("replenishmentRequestId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

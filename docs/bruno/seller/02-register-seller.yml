@@ -1,0 +1,44 @@
+info:
+  name: Register Seller
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/seller/registration"
+  body:
+    type: json
+    data: |-
+      {
+        "legalName": "FreshFarm Dairy Distributors Pvt Ltd",
+        "displayName": "FreshFarm Dairy",
+        "sellerType": "DISTRIBUTOR",
+        "gstNumber": "29ABCDE1234F1Z5",
+        "panNumber": "ABCDE1234F",
+        "contactEmail": "ops@freshfarmdairy.in",
+        "contactPhone": "+919876543210"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("sellerId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

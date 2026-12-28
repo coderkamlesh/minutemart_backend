@@ -1,0 +1,58 @@
+info:
+  name: Store Post Transfer Putaway
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:store/stock-transfers/:transfer/receipts/:receipt/putaways"
+  params:
+    - name: store
+      value: "{{storeId}}"
+      type: path
+    - name: transfer
+      value: "{{transferId}}"
+      type: path
+    - name: receipt
+      value: "{{transferReceiptId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "store-putaway-001",
+        "lines": [
+          {
+            "receiptItemId": "{{transferReceiptItemId}}",
+            "binId": "{{storeBinId}}",
+            "quantity": 48
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("storePutawayId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

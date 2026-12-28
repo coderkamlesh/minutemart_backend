@@ -1,0 +1,52 @@
+info:
+  name: Create Goods Receipt
+  type: http
+  seq: 34
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/warehouses/:warehouseId/goods-receipts"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "grn-001",
+        "purchaseOrderId": "{{purchaseOrderId}}",
+        "lines": [
+          {
+            "purchaseOrderItemId": "{{purchaseOrderItemId}}",
+            "batchNumber": "BATCH-2026-12-A",
+            "manufacturedAt": "2026-12-28",
+            "expiryDate": "2027-01-05",
+            "receivedQuantity": 200
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("goodsReceiptId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

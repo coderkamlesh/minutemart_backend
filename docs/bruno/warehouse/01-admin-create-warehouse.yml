@@ -1,0 +1,48 @@
+info:
+  name: Admin Create Warehouse
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/warehouses"
+  body:
+    type: json
+    data: |-
+      {
+        "code": "WH-BLR-01",
+        "details": {
+          "name": "Bengaluru Central Mother Warehouse",
+          "address": "Peenya Industrial Area Phase 2",
+          "city": "Bengaluru",
+          "state": "Karnataka",
+          "postalCode": "560058",
+          "latitude": 13.0285,
+          "longitude": 77.5197,
+          "storageCapacityM3": 15000
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("warehouseId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

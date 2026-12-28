@@ -1,0 +1,41 @@
+info:
+  name: Checkout Order
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/customer/orders/checkout"
+  body:
+    type: json
+    data: |-
+      {
+        "checkoutKey": "checkout-key-001",
+        "cartId": "{{cartId}}",
+        "expectedRevision": 1,
+        "fingerprint": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,202].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("orderId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 202", function() {
+          expect([200,202]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

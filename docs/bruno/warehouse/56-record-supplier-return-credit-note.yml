@@ -1,0 +1,43 @@
+info:
+  name: Record Supplier Return Credit Note
+  type: http
+  seq: 56
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/warehouses/:warehouseId/supplier-returns/:id/credit-notes"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: id
+      value: "{{supplierReturnId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "supplierReturnItemId": "{{supplierReturnItemId}}",
+        "reference": "CN-2026-0001",
+        "quantity": 5,
+        "amount": 112.5
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

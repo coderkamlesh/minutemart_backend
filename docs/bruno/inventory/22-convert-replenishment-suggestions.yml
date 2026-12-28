@@ -1,0 +1,39 @@
+info:
+  name: Convert Replenishment Suggestions
+  type: http
+  seq: 22
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:store/replenishment-suggestions/convert"
+  params:
+    - name: store
+      value: "{{storeId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "selections": [
+          {
+            "id": "{{suggestionId}}",
+            "version": 0
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

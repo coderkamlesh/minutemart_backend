@@ -1,0 +1,50 @@
+info:
+  name: Create Supplier Return
+  type: http
+  seq: 50
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/warehouses/:warehouseId/supplier-returns"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "sr-001",
+        "goodsReceiptId": "{{goodsReceiptId}}",
+        "lines": [
+          {
+            "goodsReceiptItemId": "{{goodsReceiptItemId}}",
+            "quantity": 5,
+            "reason": "Damaged during transit"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("supplierReturnId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

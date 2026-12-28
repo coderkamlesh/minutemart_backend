@@ -1,0 +1,31 @@
+info:
+  name: Get Pick Task Allocations
+  type: http
+  seq: 3
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/stores/:storeId/pick-tasks/:taskId/allocations"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: taskId
+      value: "{{pickTaskId}}"
+      type: path
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

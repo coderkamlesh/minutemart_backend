@@ -1,0 +1,40 @@
+info:
+  name: Resolve Reconciliation Issue
+  type: http
+  seq: 39
+
+http:
+  method: PATCH
+  url: "{{baseUrl}}/api/v1/:scope/:site/inventory-reconciliation-issues/:id/resolve"
+  params:
+    - name: scope
+      value: stores
+      type: path
+    - name: site
+      value: "{{storeId}}"
+      type: path
+    - name: id
+      value: "{{reconciliationIssueId}}"
+      type: path
+  body:
+    type: json
+    data: |-
+      {
+        "reason": "Stock discrepancy investigated and resolved"
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

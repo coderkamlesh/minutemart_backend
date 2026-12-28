@@ -1,0 +1,37 @@
+info:
+  name: Update Seller Bank Account
+  type: http
+  seq: 13
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/seller/bank-account"
+  body:
+    type: json
+    data: |-
+      {
+        "bankAccountId": "{{sellerBankAccountId}}",
+        "version": 0,
+        "details": {
+          "beneficiaryName": "FreshFarm Dairy Distributors Pvt Ltd",
+          "accountNumber": "123456789012",
+          "accountType": "CURRENT",
+          "ifscCode": "HDFC0001234"
+        }
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,41 @@
+info:
+  name: Update Store Assortment Levels
+  type: http
+  seq: 32
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/stores/:storeId/assortment/:skuId/levels"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: skuId
+      value: "{{skuId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "reorderLevel": 25,
+        "maximumStockLevel": 120
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

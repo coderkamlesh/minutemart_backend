@@ -1,0 +1,46 @@
+info:
+  name: Admin Upload SKU Image
+  type: http
+  seq: 23
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/admin/catalog/skus/:skuId/images"
+  params:
+    - name: skuId
+      value: "{{skuId}}"
+      type: path
+  body:
+    type: multipartForm
+    data:
+      - name: file
+        value: ./sample-sku.png
+        type: file
+      - name: metadata
+        value: '{"idempotencyKey":"sku-img-001","altText":"Amul Taaza 500ml pouch front","displayOrder":0,"isPrimary":true}'
+        type: text
+        contentType: application/json
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 201) {
+          const id = res.getBody()?.data?.id;
+          if (id) {
+            bru.setEnvVar("skuImageId", id);
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 201", function() {
+          expect(res.getStatus()).to.equal(201);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

@@ -1,0 +1,60 @@
+info:
+  name: Store Receive Transfer Dispatch
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: "{{baseUrl}}/api/v1/stores/:storeId/stock-transfers/:id/dispatches/:dispatchId/receipts"
+  params:
+    - name: storeId
+      value: "{{storeId}}"
+      type: path
+    - name: id
+      value: "{{transferId}}"
+      type: path
+    - name: dispatchId
+      value: "{{dispatchId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: json
+    data: |-
+      {
+        "idempotencyKey": "tr-receipt-001",
+        "lines": [
+          {
+            "dispatchItemId": "{{dispatchItemId}}",
+            "acceptedQuantity": 48,
+            "damagedQuantity": 2,
+            "shortageQuantity": 0,
+            "reason": "2 pouches leaked in transit"
+          }
+        ]
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if ([200,201].includes(res.getStatus())) {
+          const val = res.getBody()?.data?.id;
+          if (val !== undefined && val !== null) {
+            bru.setEnvVar("transferReceiptId", String(val));
+          }
+        }
+    - type: tests
+      code: |-
+        test("Status code is 200 or 201", function() {
+          expect([200,201]).to.include(res.getStatus());
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

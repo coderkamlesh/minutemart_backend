@@ -1,0 +1,34 @@
+info:
+  name: Admin Get Warehouse Bin
+  type: http
+  seq: 15
+
+http:
+  method: GET
+  url: "{{baseUrl}}/api/v1/admin/warehouses/:warehouseId/zones/:zoneId/bins/:id"
+  params:
+    - name: warehouseId
+      value: "{{warehouseId}}"
+      type: path
+    - name: zoneId
+      value: "{{warehouseZoneId}}"
+      type: path
+    - name: id
+      value: "{{warehouseBinId}}"
+      type: path
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true

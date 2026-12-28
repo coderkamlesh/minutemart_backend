@@ -1,0 +1,40 @@
+info:
+  name: Admin Upload Seller Agreement PDF
+  type: http
+  seq: 58
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/api/v1/admin/sellers/:sellerId/agreements/:id/document"
+  params:
+    - name: sellerId
+      value: "{{sellerId}}"
+      type: path
+    - name: id
+      value: "{{sellerAgreementId}}"
+      type: path
+    - name: version
+      value: "0"
+      type: query
+  body:
+    type: multipartForm
+    data:
+      - name: file
+        value: ./sample-agreement.pdf
+        type: file
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("Status code is 200", function() {
+          expect(res.getStatus()).to.equal(200);
+        });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: true
